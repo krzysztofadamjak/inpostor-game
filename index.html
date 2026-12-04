@@ -213,6 +213,7 @@
 
         <!-- End Game Button (Host Only) -->
         <div id="end-game-container" class="mt-auto hidden">
+            <div id="vote-progress" class="text-center text-sm font-bold mb-2 transition-colors"></div>
             <button onclick="endGame()" class="btn w-full bg-red-600 hover:bg-red-500 text-white font-black rounded-lg px-4 py-4 shadow-[0_4px_14px_0_rgba(220,38,38,0.39)] uppercase tracking-wide">
                 Zakończ i Pokaż Wyniki
             </button>
@@ -222,6 +223,7 @@
     <!-- SCREEN 4: RESULTS -->
     <div id="screen-results" class="screen max-w-md mx-auto flex flex-col items-center pt-10">
         <h2 class="text-4xl font-black text-white mb-2 uppercase">Koniec Gry</h2>
+        <h3 id="results-winner" class="text-2xl font-black mb-4 uppercase text-center hidden"></h3>
         
         <div class="glass-panel p-6 rounded-2xl w-full shadow-lg border border-slate-600 mb-6 text-center">
             <p class="text-sm text-slate-400 uppercase font-bold tracking-wider mb-2">Prawdziwe hasło to</p>
@@ -410,6 +412,9 @@
                 settings: { category: 'Losowe', impostors: 1 },
                 players: {
                     [userId]: { name: name, joinedAt: Date.now() }
+                },
+                scores: {
+                    [userId]: 0
                 },
                 gameData: {}
             };
@@ -620,6 +625,7 @@
                 const p = players[id];
                 const isMe = id === userId;
                 const isPHost = id === data.hostId;
+                const score = data.scores ? (data.scores[id] || 0) : 0;
                 
                 let kickBtn = '';
                 if (isHost && !isMe) {
@@ -628,8 +634,9 @@
 
                 pList.innerHTML += `
                     <div class="bg-slate-800 rounded-lg p-3 flex justify-between items-center border ${isMe ? 'border-yellow-500' : 'border-slate-700'}">
-                        <div class="font-bold ${isMe ? 'text-yellow-500' : 'text-white'}">
+                        <div class="font-bold ${isMe ? 'text-yellow-500' : 'text-white'} flex items-center">
                             ${p.name} ${isMe ? '(Ty)' : ''}
+                            <span class="ml-2 bg-yellow-500/20 text-yellow-500 text-xs px-2 py-1 rounded border border-yellow-500/30">${score} pkt</span>
                         </div>
                         <div>
                             ${isPHost ? '<span class="text-xs bg-slate-700 px-2 py-1 rounded text-slate-300 font-bold uppercase">Host</span>' : ''}
@@ -762,16 +769,18 @@
             const voteCounts = {}; // who is receiving votes
             const votes = data.gameData.votes || {};
             for (let vId in votes) {
-                const target = votes[vId];
-                if (!voteCounts[target]) voteCounts[target] = [];
-                voteCounts[target].push(vId);
+                const targets = Array.isArray(votes[vId]) ? votes[vId] : (votes[vId] ? [votes[vId]] : []);
+                targets.forEach(target => {
+                    if (!voteCounts[target]) voteCounts[target] = [];
+                    voteCounts[target].push(vId);
+                });
             }
 
             pIds.forEach(pId => {
                 if (pId === userId) return; // Can't vote for self
                 
                 const pName = data.players[pId].name;
-                const amIVotingForThis = votes[userId] === pId;
+                const amIVotingForThis = Array.isArray(votes[userId]) ? votes[userId].includes(pId) : (votes[userId] === pId);
                 
                 // create dots
                 let dotsHtml = '';
@@ -792,6 +801,22 @@
             // Host controls
             if (isHost) {
                 document.getElementById('end-game-container').classList.remove('hidden');
+                
+                const totalPlayers = pIds.length;
+                // Sprawdzamy ilu graczy oddało jakikolwiek głos
+                const playersVoted = pIds.filter(id => {
+                    const tv = votes[id];
+                    return Array.isArray(tv) ? tv.length > 0 : !!tv;
+                }).length;
+                
+                const progressEl = document.getElementById('vote-progress');
+                progressEl.innerText = `Zagłosowało: ${playersVoted} / ${totalPlayers}`;
+                
+                if (playersVoted >= totalPlayers) {
+                    progressEl.className = "text-center text-sm font-bold mb-2 text-green-400 animate-pulse";
+                } else {
+                    progressEl.className = "text-center text-sm font-bold mb-2 text-yellow-500";
+                }
             } else {
                 document.getElementById('end-game-container').classList.add('hidden');
             }
@@ -817,9 +842,24 @@
             if(!confirm("Masz tylko 1 próbę! Jeśli się pomylisz - gra natychmiast się kończy. Jesteś pewien?")) return;
 
             const isCorrect = guess.toLowerCase() === localRoomState.gameData.secretWord.toLowerCase();
+            
+            const data = localRoomState;
+            const scores = data.scores || {};
+            const roles = data.gameData.roles || {};
+            const impostors = data.gameData.impostors || [];
+            const citizens = Object.keys(roles).filter(id => roles[id] === 'citizen');
+
+            // Przyznawanie punktów
+            if (isCorrect) {
+                impostors.forEach(id => { scores[id] = (scores[id] || 0) + 1; });
+            } else {
+                citizens.forEach(id => { scores[id] = (scores[id] || 0) + 1; });
+            }
 
             await updateDoc(getRoomRef(currentRoomId), {
                 status: 'results',
+                scores: scores,
+                'gameData.impostorsWon': isCorrect,
                 'gameData.guessEvent': {
                      playerId: userId,
                      guess: guess,
@@ -832,18 +872,62 @@
             if (!currentRoomId || !localRoomState || localRoomState.status !== 'playing') return;
             
             const currentVotes = localRoomState.gameData.votes || {};
-            // toggle off if clicked again
-            const finalVote = currentVotes[userId] === targetId ? null : targetId;
+            const myVotes = Array.isArray(currentVotes[userId]) ? currentVotes[userId] : (currentVotes[userId] ? [currentVotes[userId]] : []);
+            
+            let newVotes = [...myVotes];
+            if (newVotes.includes(targetId)) {
+                newVotes = newVotes.filter(id => id !== targetId); // Usuń głos
+            } else {
+                newVotes.push(targetId); // Dodaj głos
+            }
             
             await updateDoc(getRoomRef(currentRoomId), {
-                [`gameData.votes.${userId}`]: finalVote
+                [`gameData.votes.${userId}`]: newVotes
             });
         };
 
         window.endGame = async () => {
-            if (!isHost || !currentRoomId) return;
+            if (!isHost || !currentRoomId || !localRoomState) return;
+            
+            const data = localRoomState;
+            const scores = data.scores || {};
+            const roles = data.gameData.roles || {};
+            const impostors = data.gameData.impostors || [];
+            const citizens = Object.keys(roles).filter(id => roles[id] === 'citizen');
+            
+            // Podliczanie głosów
+            const votes = data.gameData.votes || {};
+            const tallies = {};
+            Object.keys(data.players).forEach(pId => tallies[pId] = 0);
+            for (let vId in votes) {
+                const targets = Array.isArray(votes[vId]) ? votes[vId] : (votes[vId] ? [votes[vId]] : []);
+                targets.forEach(tId => { if (tallies[tId] !== undefined) tallies[tId]++; });
+            }
+            
+            // Kto ma najwięcej głosów
+            let maxVotes = 0;
+            for (let pId in tallies) {
+                if (tallies[pId] > maxVotes) maxVotes = tallies[pId];
+            }
+            
+            // Osoby z największą ilością głosów (może być remis)
+            const mostVoted = Object.keys(tallies).filter(pId => tallies[pId] === maxVotes && maxVotes > 0);
+            
+            // Czy Inpostor jest w grupie najczęściej typowanych?
+            const caughtImpostor = mostVoted.some(pId => impostors.includes(pId));
+            const impostorsWon = !caughtImpostor; 
+            
+            // Przyznawanie punktów
+            if (impostorsWon) {
+                impostors.forEach(id => { scores[id] = (scores[id] || 0) + 1; });
+            } else {
+                citizens.forEach(id => { scores[id] = (scores[id] || 0) + 1; });
+            }
+
             await updateDoc(getRoomRef(currentRoomId), {
-                status: 'results'
+                status: 'results',
+                scores: scores,
+                'gameData.impostorsWon': impostorsWon
             });
         };
 
@@ -852,6 +936,16 @@
             
             const impNames = data.gameData.impostors.map(id => data.players[id] ? data.players[id].name : 'Nieznany').join(', ');
             document.getElementById('results-impostors').innerText = impNames;
+
+            // Wyświetlanie baneru ze zwycięzcą
+            const winnerEl = document.getElementById('results-winner');
+            if (data.gameData.impostorsWon !== undefined) {
+                 winnerEl.innerText = data.gameData.impostorsWon ? "Wygrywają Inpostorzy! 😈" : "Wygrywają Gracze! 🕵️‍♂️";
+                 winnerEl.className = `text-2xl font-black mb-4 uppercase text-center ${data.gameData.impostorsWon ? 'text-red-500' : 'text-blue-500'}`;
+                 winnerEl.classList.remove('hidden');
+            } else {
+                 winnerEl.classList.add('hidden');
+            }
 
             const guessEvent = data.gameData.guessEvent;
             const guessMsg = document.getElementById('results-guess-event');
@@ -882,14 +976,21 @@
             
             pIds.forEach(voterId => {
                 const voterName = data.players[voterId].name;
-                const targetId = votes[voterId];
-                if (targetId && data.players[targetId]) {
-                    const targetName = data.players[targetId].name;
+                const targets = votes[voterId];
+                
+                let targetNames = '-';
+                if (Array.isArray(targets) && targets.length > 0) {
+                     targetNames = targets.map(tId => data.players[tId] ? data.players[tId].name : 'Nieznany').join(', ');
+                } else if (typeof targets === 'string' && targets) { // Wsparcie dla starych gier
+                     targetNames = data.players[targets] ? data.players[targets].name : 'Nieznany';
+                }
+
+                if (targetNames !== '-') {
                     sumList.innerHTML += `
                         <div class="bg-slate-800 rounded p-2 flex justify-between items-center border border-slate-700">
                             <span class="text-slate-300 font-bold">${voterName}</span>
                             <span class="text-slate-500 mx-2 text-xs">głosuje na</span>
-                            <span class="text-white font-bold">${targetName}</span>
+                            <span class="text-white font-bold text-right">${targetNames}</span>
                         </div>
                     `;
                 } else {
