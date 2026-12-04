@@ -248,7 +248,7 @@
         <!-- Back to Lobby (Host Only triggers it for everyone) -->
         <div id="back-lobby-container" class="mt-auto w-full hidden">
             <button onclick="backToLobby()" class="btn w-full bg-slate-700 hover:bg-slate-600 text-white font-black rounded-lg px-4 py-4 uppercase tracking-wide">
-                Wróć do Poczekalni
+                Kolejna Runda (Lobby)
             </button>
         </div>
         <div id="results-waiting" class="mt-auto text-slate-400 text-sm font-semibold text-center w-full">
@@ -537,6 +537,19 @@
             });
         };
 
+        window.kickPlayer = async (pId) => {
+            if (!isHost || !currentRoomId) return;
+            if (confirm("Czy na pewno chcesz wyrzucić tego gracza z pokoju?")) {
+                try {
+                    const players = {...localRoomState.players};
+                    delete players[pId];
+                    await updateDoc(getRoomRef(currentRoomId), { players: players });
+                } catch(e) {
+                    console.error("Błąd usuwania gracza:", e);
+                }
+            }
+        };
+
         // Realtime Subscription
         function subscribeToRoom(rId) {
             if (unsubscribeRoom) unsubscribeRoom();
@@ -549,6 +562,22 @@
                 }
                 
                 const data = docSnap.data();
+
+                // Sprawdzanie czy gracz został wyrzucony z pokoju przez Hosta
+                if (data.players && !data.players[userId]) {
+                    showMessage("Zostałeś wyrzucony z pokoju przez Hosta.", true);
+                    currentRoomId = null;
+                    localRoomState = null;
+                    isHost = false;
+                    try {
+                        const newUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
+                        window.history.replaceState({path: newUrl}, '', newUrl);
+                    } catch(e){}
+                    showScreen('screen-login');
+                    if (unsubscribeRoom) unsubscribeRoom();
+                    return;
+                }
+
                 localRoomState = data;
                 
                 if (data.hostId === userId) isHost = true;
@@ -592,12 +621,20 @@
                 const isMe = id === userId;
                 const isPHost = id === data.hostId;
                 
+                let kickBtn = '';
+                if (isHost && !isMe) {
+                    kickBtn = `<button onclick="kickPlayer('${id}')" class="bg-red-600 hover:bg-red-500 text-white text-xs font-bold px-2 py-1 rounded ml-2 uppercase">Wyrzuć</button>`;
+                }
+
                 pList.innerHTML += `
                     <div class="bg-slate-800 rounded-lg p-3 flex justify-between items-center border ${isMe ? 'border-yellow-500' : 'border-slate-700'}">
                         <div class="font-bold ${isMe ? 'text-yellow-500' : 'text-white'}">
                             ${p.name} ${isMe ? '(Ty)' : ''}
                         </div>
-                        ${isPHost ? '<span class="text-xs bg-slate-700 px-2 py-1 rounded text-slate-300 font-bold uppercase">Host</span>' : ''}
+                        <div>
+                            ${isPHost ? '<span class="text-xs bg-slate-700 px-2 py-1 rounded text-slate-300 font-bold uppercase">Host</span>' : ''}
+                            ${kickBtn}
+                        </div>
                     </div>
                 `;
             });
@@ -645,7 +682,17 @@
             
             // Zabezpieczenie przed usunięciem kategorii podczas gry
             const wordsList = CATEGORIES[cat] || Object.values(CATEGORIES)[0] || DEFAULT_CATEGORIES["Motoryzacja"];
-            const secretWord = wordsList[Math.floor(Math.random() * wordsList.length)];
+            
+            // Unikanie powtórzeń haseł
+            let usedWords = localRoomState.usedWords || [];
+            let availableWords = wordsList.filter(w => !usedWords.includes(w));
+            if (availableWords.length === 0) {
+                availableWords = wordsList; // Reset puli jeśli zużyto wszystkie z kategorii
+                usedWords = [];
+            }
+
+            const secretWord = availableWords[Math.floor(Math.random() * availableWords.length)];
+            usedWords.push(secretWord);
 
             // Assign Roles
             let shuffled = [...playersIds].sort(() => 0.5 - Math.random());
@@ -667,6 +714,7 @@
 
             await updateDoc(getRoomRef(currentRoomId), {
                 status: 'playing',
+                usedWords: usedWords,
                 gameData: {
                     secretWord: secretWord,
                     roles: roles,
