@@ -8,65 +8,104 @@
     <!-- QRCode Generator -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap');
+        
         body {
-            background-color: #0f172a;
-            color: white;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-family: 'Inter', sans-serif;
             overflow-x: hidden;
+            background-color: #0f172a;
+            color: #f8fafc;
+            min-height: 100vh;
         }
-        .glass-panel {
-            background: rgba(30, 41, 59, 0.7);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
+
+        /* --- DYNAMIC ANIMATED BACKGROUND --- */
+        .bg-animated {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: -1;
+            background: linear-gradient(45deg, #0f172a, #1e1b4b, #0f172a, #020617);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            transition: background 1s ease-in-out;
         }
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* Themes */
+        body.theme-18plus .bg-animated { background: linear-gradient(45deg, #4c0519, #831843, #4c0519); background-size: 400% 400%; }
+        body.theme-sporty .bg-animated { background: linear-gradient(45deg, #064e3b, #022c22, #064e3b); background-size: 400% 400%; }
+        body.theme-moto .bg-animated { background: linear-gradient(45deg, #27272a, #18181b, #27272a); background-size: 400% 400%; }
+        body.theme-miejsca .bg-animated { background: linear-gradient(45deg, #082f49, #0c4a6e, #082f49); background-size: 400% 400%; }
+
+        /* --- GLASSMORPHISM & MODULES --- */
+        .glass-module {
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            border-radius: 1.5rem;
+        }
+
         .screen {
             display: none;
             min-height: 100vh;
             width: 100%;
             padding: 20px;
-            animation: fadeIn 0.4s ease-out;
+            opacity: 0;
+            transition: opacity 0.4s ease-out, transform 0.4s ease-out;
+            transform: translateY(20px);
         }
         .screen.active {
             display: flex;
             flex-direction: column;
-        }
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        .btn {
-            transition: transform 0.1s, filter 0.2s;
-        }
-        .btn:active {
-            transform: scale(0.96);
-        }
-        .vote-btn.selected {
-            border-color: #eab308;
-            background: rgba(234, 179, 8, 0.2);
-        }
-        .voter-dot {
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
-            background-color: #eab308;
-            display: inline-block;
-            margin-right: 4px;
+            opacity: 1;
+            transform: translateY(0);
         }
 
-        /* --- NOWE: MOTYWY I OKRĄGŁY STÓŁ GŁOSOWANIA --- */
-        body { transition: background-color 1s ease; }
-        body.theme-default { background-color: #0f172a; }
-        body.theme-18plus { background-color: #4c0519; } /* Neonowa/Głęboka czerwień */
-        body.theme-sporty { background-color: #064e3b; } /* Sportowa zieleń */
-        body.theme-moto { background-color: #27272a; } /* Ciemny asfalt/grafit */
-        body.theme-miejsca { background-color: #082f49; } /* Oceaniczny błękit */
-
-        .glass-panel {
-            background: rgba(15, 23, 42, 0.5); /* Bardziej przezroczyste by widzieć motywy */
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
+        /* --- 3D FLIP CARD FOR ROLE REVEAL --- */
+        .scene {
+            width: 100%;
+            height: 180px;
+            perspective: 1000px;
+        }
+        .card {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
+            transform-style: preserve-3d;
+            cursor: pointer;
+        }
+        .card.is-flipped {
+            transform: rotateY(180deg);
+        }
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 1.5rem;
+        }
+        .card-front {
+            background: rgba(30, 41, 59, 0.8);
+            border: 2px dashed rgba(234, 179, 8, 0.5);
+        }
+        .card-back {
+            background: linear-gradient(135deg, #1e293b, #0f172a);
+            border: 1px solid rgba(255,255,255,0.1);
+            transform: rotateY(180deg);
         }
 
+        /* --- VOTING TABLE --- */
         #voting-table-container {
             position: relative;
             width: 100%;
@@ -74,15 +113,15 @@
             aspect-ratio: 1 / 1;
             margin: 0 auto;
             border-radius: 50%;
-            background: rgba(0, 0, 0, 0.25);
-            border: 2px dashed rgba(255, 255, 255, 0.1);
+            background: radial-gradient(circle, rgba(255,255,255,0.03) 0%, rgba(0,0,0,0.3) 100%);
+            border: 2px solid rgba(255, 255, 255, 0.05);
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.5);
         }
-        
         .player-node {
             position: absolute;
             transform: translate(-50%, -50%);
-            width: 65px;
-            height: 65px;
+            width: 60px;
+            height: 60px;
             border-radius: 50%;
             display: flex;
             align-items: center;
@@ -90,253 +129,332 @@
             flex-direction: column;
             background: #1e293b;
             border: 2px solid #334155;
-            transition: transform 0.2s, border-color 0.2s;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             cursor: pointer;
             z-index: 10;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.3);
         }
-        
-        .player-node:active { transform: translate(-50%, -50%) scale(0.95); }
-        .player-node.selected { border-color: #eab308; background: rgba(234, 179, 8, 0.2); }
-        .player-node.is-me { border-style: dashed; }
+        .player-node:active { transform: translate(-50%, -50%) scale(0.9); }
+        .player-node.selected { 
+            border-color: #eab308; 
+            background: rgba(234, 179, 8, 0.2); 
+            box-shadow: 0 0 20px rgba(234, 179, 8, 0.4);
+            transform: translate(-50%, -50%) scale(1.1);
+        }
+        .player-node.is-me { border-style: dashed; border-width: 2px; }
         
         .vote-particle {
             position: absolute;
-            width: 12px;
-            height: 12px;
+            width: 10px;
+            height: 10px;
             border-radius: 50%;
             background-color: #eab308;
-            box-shadow: 0 0 10px #eab308;
+            box-shadow: 0 0 15px #eab308, 0 0 30px #eab308;
             z-index: 20;
             pointer-events: none;
-            transition: all 0.5s ease-in-out;
+            transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1);
         }
-        
         .voter-dots-container {
             position: absolute;
-            bottom: -10px;
+            bottom: -12px;
             display: flex;
-            gap: 2px;
+            gap: 3px;
             flex-wrap: wrap;
             justify-content: center;
             width: 100%;
         }
+        .voter-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #eab308;
+            box-shadow: 0 0 5px rgba(234, 179, 8, 0.5);
+        }
+
+        /* Buttons */
+        .btn-primary {
+            background: linear-gradient(135deg, #eab308, #d97706);
+            color: #fff;
+            box-shadow: 0 4px 15px rgba(217, 119, 6, 0.4);
+            transition: all 0.2s;
+        }
+        .btn-primary:hover { box-shadow: 0 6px 20px rgba(217, 119, 6, 0.6); transform: translateY(-2px); }
+        .btn-primary:active { transform: translateY(1px); }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 10px; }
     </style>
 </head>
-<body class="antialiased">
+<body class="antialiased text-slate-100 selection:bg-yellow-500 selection:text-slate-900">
+
+    <div class="bg-animated"></div>
 
     <!-- Global Loading Overlay -->
-    <div id="loading-overlay" class="fixed inset-0 bg-slate-900 z-50 flex flex-col items-center justify-center">
-        <div class="animate-spin rounded-full h-12 w-12 border-t-4 border-b-4 border-yellow-500 mb-4"></div>
-        <p id="loading-text" class="text-slate-300 font-semibold animate-pulse">Łączenie z serwerem...</p>
+    <div id="loading-overlay" class="fixed inset-0 bg-slate-900/90 backdrop-blur-md z-50 flex flex-col items-center justify-center transition-opacity duration-300">
+        <div class="relative w-16 h-16">
+            <div class="absolute inset-0 border-4 border-yellow-500/20 rounded-full"></div>
+            <div class="absolute inset-0 border-4 border-yellow-500 rounded-full border-t-transparent animate-spin"></div>
+        </div>
+        <p id="loading-text" class="mt-4 text-yellow-500 font-bold tracking-widest uppercase text-sm animate-pulse">Łączenie...</p>
     </div>
 
-    <!-- ERROR BANNER -->
-    <div id="error-banner" class="fixed top-0 left-0 w-full bg-red-600 text-white text-center py-2 px-4 z-50 hidden font-bold text-sm shadow-lg">
-        Wystąpił błąd.
+    <!-- Alerts Modal -->
+    <div id="alert-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="glass-module p-6 max-w-sm w-full text-center border-red-500/30 border animate-[fadeIn_0.2s_ease-out]">
+            <div id="alert-icon" class="text-4xl mb-3">⚠️</div>
+            <h3 id="alert-title" class="text-lg font-bold text-white mb-2 uppercase tracking-wide">Uwaga</h3>
+            <p id="alert-message" class="text-slate-300 text-sm mb-6">Wiadomość błędu.</p>
+            <button onclick="document.getElementById('alert-modal').classList.replace('flex', 'hidden')" class="btn-primary w-full py-3 rounded-xl font-bold uppercase tracking-wider text-sm">Zrozumiałem</button>
+        </div>
     </div>
 
-    <!-- SCREEN 1: LOGIN -->
+    <!-- ========================================== -->
+    <!-- MODULE 1: LOGIN -->
+    <!-- ========================================== -->
     <div id="screen-login" class="screen active max-w-md mx-auto items-center justify-center">
-        <div class="text-center mb-8">
-            <h1 class="text-4xl font-black text-yellow-500 tracking-wider">INPOSTOR</h1>
-            <p class="text-xs text-slate-400 mt-1 uppercase tracking-widest">by JAKUBOWSKI</p>
+        <div class="text-center mb-10">
+            <div class="inline-block p-4 rounded-3xl bg-white/5 backdrop-blur-md border border-white/10 shadow-2xl mb-4">
+                <h1 class="text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-yellow-600 tracking-tighter">INPOSTOR</h1>
+            </div>
+            <p class="text-xs text-slate-400 uppercase tracking-[0.3em] font-semibold">by JAKUBOWSKI</p>
         </div>
 
-        <div class="glass-panel rounded-2xl p-6 w-full shadow-2xl">
-            <h2 class="text-xl font-bold text-center mb-2">Witaj w grze!</h2>
-            <p class="text-slate-400 text-sm text-center mb-6">Graj ze znajomymi na własnych telefonach.</p>
+        <div class="glass-module p-8 w-full">
+            <h2 class="text-2xl font-bold text-center mb-1">Dołącz do gry</h2>
+            <p class="text-slate-400 text-xs text-center mb-8 uppercase tracking-wide">Multiplayer na własnych ekranach</p>
 
-            <div class="mb-4">
-                <label class="block text-slate-300 mb-2 text-sm uppercase font-semibold">Twoje Imię:</label>
-                <input type="text" id="player-name" maxlength="12" class="w-full bg-slate-900 text-white rounded-lg px-4 py-3 outline-none border border-slate-600 focus:border-yellow-500 transition-colors text-center text-lg font-bold placeholder-slate-600" placeholder="Wpisz imię">
-            </div>
+            <div class="space-y-5">
+                <div>
+                    <label class="block text-slate-300 mb-2 text-xs uppercase font-bold tracking-wider ml-1">Twoje Imię</label>
+                    <input type="text" id="player-name" maxlength="12" class="w-full bg-slate-900/50 text-white rounded-xl px-4 py-4 outline-none border border-slate-700 focus:border-yellow-500 transition-all text-center text-lg font-bold placeholder-slate-600 shadow-inner" placeholder="Wpisz imię...">
+                </div>
 
-            <button onclick="createRoom()" class="btn w-full bg-yellow-500 hover:bg-yellow-400 text-slate-900 font-black rounded-lg px-4 py-4 mt-2 shadow-[0_4px_14px_0_rgba(234,179,8,0.39)] uppercase tracking-wide">
-                Załóż Nowy Pokój
-            </button>
-
-            <div class="flex items-center my-6">
-                <div class="flex-grow border-t border-slate-700"></div>
-                <span class="px-3 text-slate-500 text-xs font-bold uppercase">Lub</span>
-                <div class="flex-grow border-t border-slate-700"></div>
-            </div>
-
-            <div class="flex gap-2">
-                <input type="text" id="room-code-input" maxlength="5" class="w-1/2 bg-slate-900 text-white rounded-lg px-4 py-3 outline-none border border-slate-600 focus:border-slate-400 transition-colors text-center text-lg font-black uppercase placeholder-slate-600" placeholder="KOD">
-                <button onclick="joinRoomBtn()" class="btn w-1/2 bg-slate-600 hover:bg-slate-500 text-white font-bold rounded-lg px-4 py-3 uppercase">
-                    Dołącz
+                <button onclick="createRoom()" class="btn-primary w-full rounded-xl px-4 py-4 font-black uppercase tracking-widest text-sm">
+                    Załóż Nowy Pokój
                 </button>
+
+                <div class="flex items-center my-4 opacity-50">
+                    <div class="flex-grow border-t border-slate-600"></div>
+                    <span class="px-4 text-xs font-bold uppercase tracking-widest">Lub dołącz</span>
+                    <div class="flex-grow border-t border-slate-600"></div>
+                </div>
+
+                <div class="flex gap-3">
+                    <input type="text" id="room-code-input" maxlength="5" class="w-1/2 bg-slate-900/50 text-white rounded-xl px-4 py-4 outline-none border border-slate-700 focus:border-yellow-500 transition-all text-center text-xl font-black uppercase placeholder-slate-600 shadow-inner tracking-widest" placeholder="KOD">
+                    <button onclick="joinRoomBtn()" class="w-1/2 bg-slate-700 hover:bg-slate-600 text-white font-bold rounded-xl px-4 py-4 uppercase tracking-wider text-sm transition-colors border border-slate-600">
+                        Wejdź
+                    </button>
+                </div>
             </div>
         </div>
     </div>
 
-    <!-- SCREEN 2: LOBBY -->
-    <div id="screen-lobby" class="screen max-w-md mx-auto relative pt-10">
-        <button onclick="leaveRoom()" class="absolute top-4 left-4 text-slate-400 text-sm hover:text-white">&larr; Wyjdź</button>
+    <!-- ========================================== -->
+    <!-- MODULE 2: LOBBY -->
+    <!-- ========================================== -->
+    <div id="screen-lobby" class="screen max-w-md mx-auto relative pt-8">
+        <button onclick="leaveRoom()" class="absolute top-6 left-4 text-slate-400 text-xs font-bold uppercase tracking-wider hover:text-white flex items-center bg-slate-800/50 px-3 py-2 rounded-lg border border-slate-700 backdrop-blur-sm">
+            <span class="mr-2">←</span> Wyjdź
+        </button>
         
-        <div class="text-center mb-6 mt-4">
-            <p class="text-slate-400 text-sm uppercase font-bold tracking-widest mb-1">Kod Pokoju</p>
-            <h2 id="display-room-code" class="text-5xl font-black text-yellow-500 tracking-widest bg-slate-900 inline-block px-6 py-2 rounded-xl border border-yellow-500/30">XXXXX</h2>
+        <div class="text-center mb-8 mt-12">
+            <p class="text-slate-400 text-xs uppercase font-bold tracking-[0.2em] mb-2">Kod dostępu</p>
+            <div class="inline-block relative">
+                <div class="absolute inset-0 bg-yellow-500 blur-xl opacity-20 rounded-full"></div>
+                <h2 id="display-room-code" class="relative text-5xl font-black text-yellow-500 tracking-[0.2em] bg-slate-900/80 backdrop-blur-md px-8 py-3 rounded-2xl border border-yellow-500/30 shadow-2xl">XXXXX</h2>
+            </div>
         </div>
 
         <div id="qr-container" class="flex justify-center mb-6 hidden">
-            <div class="bg-white p-2 rounded-xl">
+            <div class="bg-white p-3 rounded-2xl shadow-[0_0_30px_rgba(255,255,255,0.1)]">
                 <div id="qrcode"></div>
             </div>
         </div>
 
-        <div class="glass-panel rounded-2xl p-4 flex-grow flex flex-col mb-24 shadow-lg">
-            <div class="flex justify-between items-center mb-4">
-                <h3 class="text-lg font-bold text-white">Gracze (<span id="player-count">0</span>)</h3>
+        <div class="glass-module p-5 flex-grow flex flex-col mb-6 shadow-2xl">
+            <div class="flex justify-between items-end mb-4 border-b border-slate-700 pb-3">
+                <h3 class="text-lg font-bold text-white tracking-wide">Gracze w pokoju</h3>
+                <span class="text-xs font-black bg-yellow-500 text-slate-900 px-3 py-1 rounded-full"><span id="player-count">0</span> osób</span>
             </div>
 
-            <div id="players-list" class="flex-grow overflow-y-auto space-y-2 max-h-[40vh] pr-2">
-                <!-- Players will be listed here -->
+            <div id="players-list" class="flex-grow overflow-y-auto space-y-3 max-h-[40vh] pr-2 pb-2">
+                <!-- Players dynamically injected here -->
             </div>
 
-            <div id="host-controls" class="mt-4 hidden">
-                <hr class="border-slate-700 mb-4">
-                
-                <!-- Host Settings -->
-                <div id="host-settings" class="glass-panel p-4 rounded-2xl mb-4 hidden">
-                    <h3 class="text-xs text-yellow-500 font-bold uppercase tracking-wider mb-3 text-center">Ustawienia (Tylko Host)</h3>
+            <div id="host-controls" class="mt-6 hidden">
+                <div id="host-settings" class="bg-slate-900/50 p-4 rounded-xl mb-4 border border-slate-700">
+                    <h3 class="text-[10px] text-yellow-500 font-bold uppercase tracking-widest mb-3 flex items-center"><span class="w-2 h-2 rounded-full bg-yellow-500 mr-2 animate-pulse"></span>Panel Hosta</h3>
                     
-                    <div class="mb-3">
-                        <label class="block text-slate-300 mb-1 text-xs uppercase font-semibold">Kategoria:</label>
-                        <select id="setting-category" onchange="updateRoomSettings()" class="w-full bg-slate-900 text-white rounded-lg px-3 py-2 outline-none border border-slate-600 text-sm font-semibold">
-                            <option value="Losowe">🎲 Ładowanie z bazy...</option>
-                        </select>
-                    </div>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-slate-400 mb-1 text-[10px] uppercase font-bold tracking-wider">Wybierz Kategorię</label>
+                            <select id="setting-category" onchange="updateRoomSettings()" class="w-full bg-slate-800 text-white rounded-lg px-3 py-3 outline-none border border-slate-600 text-sm font-semibold appearance-none">
+                                <option value="Losowe">🎲 Ładowanie bazy...</option>
+                            </select>
+                        </div>
 
-                    <div class="flex items-center justify-between">
-                        <label class="block text-slate-300 text-xs uppercase font-semibold">Liczba Inpostorów:</label>
-                        <select id="setting-impostors" onchange="updateRoomSettings()" class="bg-slate-900 text-white rounded-lg px-3 py-1 outline-none border border-slate-600 text-sm font-bold w-16 text-center">
-                            <option value="1">1</option>
-                            <option value="2">2</option>
-                            <option value="3">3</option>
-                            <option value="4">4</option>
-                        </select>
+                        <div class="flex items-center justify-between bg-slate-800 p-3 rounded-lg border border-slate-600">
+                            <label class="block text-slate-300 text-xs uppercase font-bold">Liczba Inpostorów</label>
+                            <select id="setting-impostors" onchange="updateRoomSettings()" class="bg-slate-900 text-yellow-500 rounded px-3 py-1 outline-none border border-slate-700 text-lg font-black w-16 text-center appearance-none">
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
 
-                <button onclick="startGame()" id="start-game-btn" class="btn w-full bg-yellow-500 hover:bg-yellow-400 text-slate-900 font-black rounded-lg px-4 py-4 shadow-[0_4px_14px_0_rgba(234,179,8,0.39)] uppercase tracking-wide opacity-50 cursor-not-allowed">
-                    Rozpocznij Grę (Min 3)
+                <button onclick="startGame()" id="start-game-btn" class="btn-primary w-full rounded-xl px-4 py-4 font-black uppercase tracking-widest text-sm opacity-50 cursor-not-allowed">
+                    Rozpocznij Grę
                 </button>
             </div>
-            <div id="waiting-msg" class="text-center text-slate-400 mt-4 text-sm font-semibold">
-                Oczekiwanie na hosta...
+            
+            <div id="waiting-msg" class="text-center mt-6 p-4 bg-slate-800/50 rounded-xl border border-slate-700 hidden">
+                <div class="w-6 h-6 border-2 border-yellow-500 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
+                <p class="text-slate-400 text-xs font-bold uppercase tracking-wider">Oczekiwanie na start hosta...</p>
             </div>
         </div>
     </div>
 
-    <!-- SCREEN 3: GAME / REVEAL / VOTE -->
-    <div id="screen-game" class="screen max-w-md mx-auto pt-6 flex flex-col">
+    <!-- ========================================== -->
+    <!-- MODULE 3: SPECTATOR (WAITING) -->
+    <!-- ========================================== -->
+    <div id="screen-spectator" class="screen max-w-md mx-auto items-center justify-center text-center">
+        <div class="glass-module p-8 w-full border-dashed border-2 border-slate-600">
+            <div class="text-6xl mb-6">🍿</div>
+            <h2 class="text-2xl font-black text-white mb-2 uppercase tracking-wide">Runda w toku</h2>
+            <p class="text-slate-400 text-sm mb-6">Dołączyłeś w trakcie trwającej gry. Poczekaj na jej zakończenie, by zagrać w kolejnej rundzie!</p>
+            <div class="w-8 h-8 border-4 border-slate-500 border-t-yellow-500 rounded-full animate-spin mx-auto"></div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODULE 4: GAME -->
+    <!-- ========================================== -->
+    <div id="screen-game" class="screen max-w-md mx-auto pt-4 flex flex-col">
         
-        <!-- Role Info -->
-        <div class="text-center mb-6">
-            <div id="role-container" class="glass-panel p-6 rounded-2xl shadow-lg border border-slate-600 cursor-pointer transition-transform active:scale-95" onclick="toggleRoleReveal()">
-                <div id="hidden-role-view">
-                    <span class="text-5xl block mb-3">👀</span>
-                    <p class="font-bold text-yellow-500 uppercase tracking-widest text-sm">Dotknij ekranu</p>
-                    <p class="text-slate-300 text-xs mt-1">aby odkryć swoją rolę i hasło</p>
-                </div>
-                <div id="revealed-role-view" class="hidden">
-                    <h2 class="text-3xl font-black mb-2 uppercase tracking-wide" id="my-role-title">ROLA</h2>
-                    <p class="text-sm text-slate-400 uppercase font-bold tracking-wider mb-2" id="role-subtitle">Tajne słowo</p>
-                    <div id="secret-word-display" class="text-3xl font-black bg-slate-900 py-3 rounded-lg border border-slate-700 break-words px-2">
-                        HASŁO
+        <!-- 3D Role Reveal Card -->
+        <div class="mb-6 perspective-1000">
+            <div class="scene">
+                <div id="role-card" class="card shadow-2xl" onclick="toggleRoleCard()">
+                    <!-- Front (Hidden) -->
+                    <div class="card-face card-front">
+                        <span class="text-4xl mb-2 animate-bounce">👆</span>
+                        <p class="font-black text-yellow-500 uppercase tracking-widest text-sm">Odkryj Rolę</p>
+                        <p class="text-slate-400 text-[10px] mt-1 uppercase tracking-wider">Dotknij, aby podejrzeć</p>
+                    </div>
+                    <!-- Back (Revealed) -->
+                    <div class="card-face card-back p-6 text-center">
+                        <h2 class="text-2xl font-black mb-1 uppercase tracking-widest" id="my-role-title">ROLA</h2>
+                        <p class="text-[10px] text-slate-400 uppercase font-bold tracking-[0.2em] mb-3" id="role-subtitle">Tajne słowo</p>
+                        <div id="secret-word-display" class="text-3xl font-black bg-black/40 py-2 w-full rounded-xl border border-white/10 break-words px-2 shadow-inner">
+                            HASŁO
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
 
         <!-- Speaking Order -->
-        <div class="glass-panel p-4 rounded-2xl mb-6">
-            <h3 class="text-xs text-yellow-500 font-bold uppercase tracking-wider mb-2 text-center">Kolejność podpowiedzi</h3>
-            <p class="text-center text-white font-black text-lg mb-3" id="starting-player-info">Zaczyna: <span class="text-yellow-400">Gracz</span></p>
+        <div class="glass-module p-4 mb-6">
+            <h3 class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mb-3 text-center">Kolejność mówienia</h3>
+            <p class="text-center text-white font-black text-lg mb-3 bg-slate-800/50 py-2 rounded-lg border border-slate-700" id="starting-player-info">Zaczyna: <span class="text-yellow-400">Gracz</span></p>
             <div id="speaking-order-list" class="flex flex-wrap gap-2 justify-center">
-                <!-- badges -->
+                <!-- Badges -->
             </div>
         </div>
 
-        <!-- Impostor Guess Action (Only visible for impostor) -->
-        <div id="impostor-action-container" class="glass-panel p-4 rounded-2xl mb-6 shadow-lg border border-red-900 hidden bg-red-950/30">
-            <h3 class="text-center text-red-500 font-bold mb-1 uppercase tracking-wider text-sm">Znasz hasło?</h3>
-            <p class="text-center text-red-300 text-xs mb-3">Odgadnij, by natychmiast wygrać. Tylko 1 próba!</p>
+        <!-- Impostor Action -->
+        <div id="impostor-action-container" class="glass-module p-4 mb-6 border-red-500/30 bg-red-950/20 hidden">
+            <div class="flex items-center justify-between mb-2">
+                <h3 class="text-red-500 font-bold uppercase tracking-wider text-xs flex items-center"><span class="text-lg mr-1">🎯</span> Znasz hasło?</h3>
+                <span class="text-[9px] bg-red-500/20 text-red-400 px-2 py-1 rounded uppercase font-bold">Tylko 1 próba</span>
+            </div>
             <div class="flex gap-2">
-                <input type="text" id="impostor-guess-input" class="w-2/3 bg-slate-900 text-white rounded-lg px-3 py-2 outline-none border border-red-900 focus:border-red-500 text-center uppercase font-bold placeholder-slate-600" placeholder="Wpisz hasło...">
-                <button onclick="submitImpostorGuess()" class="btn w-1/3 bg-red-600 hover:bg-red-500 text-white font-bold rounded-lg px-1 py-2 text-xs uppercase">Zgadnij</button>
+                <input type="text" id="impostor-guess-input" class="w-2/3 bg-black/40 text-white rounded-lg px-3 py-3 outline-none border border-red-900/50 focus:border-red-500 text-center uppercase font-bold placeholder-red-900/50 shadow-inner text-sm" placeholder="Strzelaj hasło...">
+                <button onclick="submitImpostorGuess()" class="w-1/3 bg-red-600 hover:bg-red-500 text-white font-bold rounded-lg px-2 py-3 text-xs uppercase tracking-wider shadow-lg transition-colors border border-red-500">Zgadnij</button>
             </div>
         </div>
 
-        <!-- Voting Section -->
-        <div class="flex-grow flex flex-col glass-panel p-4 rounded-2xl mb-6 shadow-lg border border-slate-700">
-            <h3 class="text-center text-white font-bold mb-1 uppercase tracking-wider text-sm">Stół Głosowania</h3>
-            <p class="text-center text-slate-400 text-xs mb-4">Wskaż kto jest Inpostorem. Możesz zmienić głos.</p>
+        <!-- Voting Table -->
+        <div class="flex-grow flex flex-col glass-module p-5 mb-6 relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-yellow-500/50 to-transparent"></div>
             
-            <!-- NOWY INTERFEJS OKRĄGŁEGO STOŁU -->
-            <div id="voting-table-container" class="my-4">
-                <!-- Bąbelki graczy będą tu generowane dynamicznie -->
+            <h3 class="text-center text-white font-bold mb-1 uppercase tracking-widest text-sm">Stół Głosowania</h3>
+            <p class="text-center text-slate-400 text-[10px] mb-6 uppercase tracking-wider">Zaznacz podejrzanych. <span class="text-yellow-500">Musisz trafić idealnie!</span></p>
+            
+            <div id="voting-table-container" class="my-2">
+                <!-- Player nodes injected here -->
             </div>
         </div>
 
-        <!-- End Game Button (Host Only) -->
-        <div id="end-game-container" class="mt-auto hidden">
-            <div id="vote-progress" class="text-center text-sm font-bold mb-2 transition-colors"></div>
-            <button onclick="endGame()" class="btn w-full bg-red-600 hover:bg-red-500 text-white font-black rounded-lg px-4 py-4 shadow-[0_4px_14px_0_rgba(220,38,38,0.39)] uppercase tracking-wide">
+        <!-- Host Controls (End Game) -->
+        <div id="end-game-container" class="mt-auto hidden pb-4">
+            <div id="vote-progress" class="text-center text-xs font-bold mb-3 uppercase tracking-widest transition-colors"></div>
+            <button onclick="endGame()" class="btn-primary w-full rounded-xl px-4 py-4 font-black uppercase tracking-widest text-sm">
                 Zakończ i Pokaż Wyniki
             </button>
         </div>
     </div>
 
-    <!-- SCREEN 4: RESULTS -->
-    <div id="screen-results" class="screen max-w-md mx-auto flex flex-col items-center pt-10">
-        <h2 class="text-4xl font-black text-white mb-2 uppercase">Koniec Gry</h2>
-        <h3 id="results-winner" class="text-2xl font-black mb-4 uppercase text-center hidden"></h3>
+    <!-- ========================================== -->
+    <!-- MODULE 5: RESULTS -->
+    <!-- ========================================== -->
+    <div id="screen-results" class="screen max-w-md mx-auto flex flex-col items-center pt-8">
         
-        <div class="glass-panel p-6 rounded-2xl w-full shadow-lg border border-slate-600 mb-6 text-center">
-            <p class="text-sm text-slate-400 uppercase font-bold tracking-wider mb-2">Prawdziwe hasło to</p>
-            <div id="results-secret-word" class="text-2xl font-black text-yellow-500 bg-slate-900 py-2 rounded-lg border border-yellow-500/30 mb-4">
+        <div class="text-center mb-6">
+            <h2 class="text-sm font-bold text-slate-400 mb-1 uppercase tracking-[0.3em]">Koniec Rundy</h2>
+            <h3 id="results-winner" class="text-3xl font-black uppercase tracking-wider text-transparent bg-clip-text hidden drop-shadow-lg"></h3>
+        </div>
+        
+        <div class="glass-module p-6 w-full mb-6 text-center relative overflow-hidden">
+            <div class="absolute -right-10 -top-10 text-9xl opacity-5">🏆</div>
+            <p class="text-[10px] text-slate-400 uppercase font-bold tracking-[0.2em] mb-2">Prawdziwe hasło</p>
+            <div id="results-secret-word" class="text-3xl font-black text-white bg-black/40 py-3 rounded-xl border border-white/10 mb-5 shadow-inner">
                 HASŁO
             </div>
             
-            <p class="text-sm text-slate-400 uppercase font-bold tracking-wider mb-2">Inpostorzy</p>
-            <div id="results-impostors" class="text-xl font-bold text-red-500">
+            <p class="text-[10px] text-slate-400 uppercase font-bold tracking-[0.2em] mb-2">Oszuści (Inpostorzy)</p>
+            <div id="results-impostors" class="text-xl font-black text-red-500 bg-red-950/30 py-2 rounded-lg border border-red-900/50">
                 Gracz 1, Gracz 2
             </div>
         </div>
 
-        <!-- Custom Guess Event Result -->
+        <!-- Impostor Guess Event -->
         <div id="results-guess-event" class="w-full text-center hidden mb-6"></div>
 
-        <div class="glass-panel p-4 rounded-2xl w-full mb-6">
-            <h3 class="text-center text-white font-bold mb-3 uppercase tracking-wider text-sm">Kto na kogo głosował</h3>
-            <div id="vote-summary-list" class="space-y-2 text-sm">
+        <!-- Detailed Votes -->
+        <div class="glass-module p-5 w-full mb-6">
+            <h3 class="text-center text-white font-bold mb-4 uppercase tracking-widest text-xs border-b border-slate-700 pb-2">Kto na kogo głosował</h3>
+            <div id="vote-summary-list" class="space-y-2 text-sm max-h-[30vh] overflow-y-auto pr-2">
                 <!-- Summary -->
             </div>
         </div>
 
-        <!-- Back to Lobby (Host Only triggers it for everyone) -->
-        <div id="back-lobby-container" class="mt-auto w-full hidden">
-            <button onclick="backToLobby()" class="btn w-full bg-slate-700 hover:bg-slate-600 text-white font-black rounded-lg px-4 py-4 uppercase tracking-wide">
-                Kolejna Runda (Lobby)
+        <!-- Host Replay -->
+        <div id="back-lobby-container" class="mt-auto w-full hidden pb-4">
+            <button onclick="backToLobby()" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-black rounded-xl px-4 py-4 uppercase tracking-widest border border-slate-600 shadow-lg transition-all">
+                Wróć do Poczekalni
             </button>
         </div>
-        <div id="results-waiting" class="mt-auto text-slate-400 text-sm font-semibold text-center w-full">
+        <div id="results-waiting" class="mt-auto text-slate-400 text-xs font-bold uppercase tracking-widest text-center w-full pb-4">
+            <div class="w-5 h-5 border-2 border-slate-500 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
             Host decyduje o kolejnej rundzie...
         </div>
     </div>
 
 
-    <!-- FIREBASE AND GAME LOGIC -->
+    <!-- ========================================== -->
+    <!-- LOGIC & FIREBASE INTEGRATION -->
+    <!-- ========================================== -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // ==========================================
-        // TWOJA KONFIGURACJA FIREBASE
         const firebaseConfig = {
           apiKey: "AIzaSyD-lQLirS6hk8AtcQO7FzAm6gVe5x7IgfA",
           authDomain: "inpostor-game-eb722.firebaseapp.com",
@@ -346,17 +464,15 @@
           appId: "1:232551940355:web:3628fc27d31a0d711f6936",
           measurementId: "G-605CYDG6ZQ"
         }; 
-        // ==========================================
 
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
         const auth = getAuth(app);
 
         // ==========================================
-        // SŁOWNIK KATEGORII (DYNAMICZNY Z FIREBASE)
+        // CATEGORIES
         // ==========================================
         let CATEGORIES = {};
-
         const DEFAULT_CATEGORIES = {
             "Motoryzacja": ["Silnik", "Kierownica", "Opona", "Skrzynia biegów", "Bagażnik", "Sprzęgło", "Hamulec", "Lusterko", "Wycieraczka", "Chłodnica", "Akumulator", "Amortyzator", "Wydech", "Karoseria", "Zderzak"],
             "Miejsca": ["Paryż", "Góry", "Plaża", "Szpital", "Szkoła", "Kino", "Restauracja", "Lotnisko", "Las", "Biblioteka", "Muzeum", "Basen", "Teatr", "Cmentarz", "Więzienie"],
@@ -368,20 +484,16 @@
             try {
                 const catsSnap = await getDocs(collection(db, 'categories'));
                 if (catsSnap.empty) {
-                    console.log("Brak kategorii w Firebase. Inicjalizowanie domyślnych wartości...");
                     for (const [catName, words] of Object.entries(DEFAULT_CATEGORIES)) {
                         await setDoc(doc(db, 'categories', catName), { words: words });
                         CATEGORIES[catName] = words;
                     }
                 } else {
-                    catsSnap.forEach(docSnap => {
-                        CATEGORIES[docSnap.id] = docSnap.data().words;
-                    });
+                    catsSnap.forEach(docSnap => { CATEGORIES[docSnap.id] = docSnap.data().words; });
                 }
                 updateCategoryDropdown();
             } catch (error) {
-                console.error("Błąd pobierania kategorii z bazy:", error);
-                CATEGORIES = DEFAULT_CATEGORIES; // Awaryjne wczytanie w razie braku połączenia
+                CATEGORIES = DEFAULT_CATEGORIES;
                 updateCategoryDropdown();
             }
         }
@@ -390,55 +502,63 @@
             const select = document.getElementById('setting-category');
             select.innerHTML = '<option value="Losowe">🎲 Losowe</option>';
             const icons = { "Motoryzacja": "🚗", "Miejsca": "🌍", "Sporty": "⚽", "18+": "🔞" };
-            
             for (const catName of Object.keys(CATEGORIES)) {
                 const icon = icons[catName] || "📌";
                 select.innerHTML += `<option value="${catName}">${icon} ${catName}</option>`;
             }
-            
-            if (localRoomState && localRoomState.settings) {
-                select.value = localRoomState.settings.category;
-            }
+            if (localRoomState && localRoomState.settings) select.value = localRoomState.settings.category;
         }
 
         // ==========================================
-        // ZMIENNE GLOBALNE
+        // GLOBAL STATE
         // ==========================================
         let userId = null;
         let currentRoomId = null;
         let unsubscribeRoom = null;
         let isHost = false;
+        let isSpectator = false; // Moduł obserwatora
         let localRoomState = null;
         let qrCodeObj = null;
-        let previousVotes = {}; // Śledzenie głosów dla latających animacji
+        let previousVotes = {}; 
 
-        // UI Helpers
+        // ==========================================
+        // UI HELPERS
+        // ==========================================
         function showScreen(id) {
-            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-            document.getElementById(id).classList.add('active');
+            document.querySelectorAll('.screen').forEach(s => {
+                s.classList.remove('active');
+            });
+            // Small delay for smooth entry
+            setTimeout(() => {
+                const target = document.getElementById(id);
+                if(target) target.classList.add('active');
+            }, 50);
         }
 
-        function showMessage(msg, isError = false) {
-            const banner = document.getElementById('error-banner');
-            banner.textContent = msg;
-            banner.className = `fixed top-0 left-0 w-full text-white text-center py-2 px-4 z-50 font-bold text-sm shadow-lg ${isError ? 'bg-red-600' : 'bg-green-600'}`;
-            banner.style.display = 'block';
-            setTimeout(() => { banner.style.display = 'none'; }, 3000);
+        function customAlert(title, message) {
+            document.getElementById('alert-title').innerText = title;
+            document.getElementById('alert-message').innerText = message;
+            document.getElementById('alert-modal').classList.replace('hidden', 'flex');
         }
 
         function showLoading(show, text="Łączenie...") {
             const overlay = document.getElementById('loading-overlay');
             document.getElementById('loading-text').innerText = text;
-            overlay.style.display = show ? 'flex' : 'none';
+            if(show) {
+                overlay.classList.remove('hidden');
+                overlay.style.opacity = '1';
+                overlay.style.pointerEvents = 'auto';
+            } else {
+                overlay.style.opacity = '0';
+                overlay.style.pointerEvents = 'none';
+                setTimeout(() => overlay.classList.add('hidden'), 300);
+            }
         }
 
-        function getRoomRef(rId) {
-            return doc(db, 'rooms', rId);
-        }
+        function getRoomRef(rId) { return doc(db, 'rooms', rId); }
 
-        // Zmiana motywu kolorystycznego
         function applyTheme(category) {
-            document.body.className = "antialiased transition-colors duration-1000";
+            document.body.className = "antialiased text-slate-100 selection:bg-yellow-500 selection:text-slate-900";
             if (category === "18+") document.body.classList.add("theme-18plus");
             else if (category === "Sporty") document.body.classList.add("theme-sporty");
             else if (category === "Motoryzacja") document.body.classList.add("theme-moto");
@@ -446,22 +566,29 @@
             else document.body.classList.add("theme-default");
         }
 
-        // Autentykacja
+        // Card Flip
+        window.toggleRoleCard = () => {
+            const card = document.getElementById('role-card');
+            card.classList.toggle('is-flipped');
+        };
+
+        // ==========================================
+        // AUTH & URL
+        // ==========================================
         onAuthStateChanged(auth, (user) => {
             if (user) {
                 userId = user.uid;
                 checkUrlForRoom();
-                loadCategories(); // Wczytaj kategorie po pomyślnym zalogowaniu do bazy
+                loadCategories(); 
             } else {
-                showLoading(true);
+                showLoading(true, "Autoryzacja...");
                 signInAnonymously(auth).catch(err => {
                     showLoading(false);
-                    showMessage("Błąd autoryzacji: " + err.message, true);
+                    customAlert("Błąd Systemu", "Nie udało się połączyć z usługą. Odśwież stronę.");
                 });
             }
         });
 
-        // Generowanie Kodu
         function generateRoomCode() {
             const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
             let result = '';
@@ -469,34 +596,29 @@
             return result;
         }
 
-        // Sprawdzanie URL dla QR
         function checkUrlForRoom() {
             const urlParams = new URLSearchParams(window.location.search);
             const r = urlParams.get('r');
-            if (r) {
-                document.getElementById('room-code-input').value = r;
-            }
+            if (r) document.getElementById('room-code-input').value = r;
             showLoading(false);
         }
 
-        // Tworzenie pokoju
+        // ==========================================
+        // ROOM MANAGEMENT (CREATE/JOIN)
+        // ==========================================
         window.createRoom = async () => {
             const name = document.getElementById('player-name').value.trim();
-            if (!name) return showMessage("Wpisz swoje imię!", true);
+            if (!name) return customAlert("Uwaga", "Podaj swoje imię, by rozpocząć.");
             
-            showLoading(true, "Tworzenie...");
+            showLoading(true, "Inicjalizacja pokoju...");
             const rId = generateRoomCode();
             
             const roomData = {
                 hostId: userId,
-                status: 'lobby', // lobby, playing, results
+                status: 'lobby',
                 settings: { category: 'Losowe', impostors: 1 },
-                players: {
-                    [userId]: { name: name, joinedAt: Date.now() }
-                },
-                scores: {
-                    [userId]: 0
-                },
+                players: { [userId]: { name: name, joinedAt: Date.now() } },
+                scores: { [userId]: 0 },
                 gameData: {}
             };
 
@@ -505,34 +627,30 @@
                 joinRoomLogic(rId, name, true);
             } catch (err) {
                 showLoading(false);
-                showMessage("Błąd tworzenia pokoju.", true);
-                console.error(err);
+                customAlert("Błąd", "Nie udało się stworzyć pokoju.");
             }
         };
 
-        // Dołączanie do pokoju
         window.joinRoomBtn = async () => {
             const name = document.getElementById('player-name').value.trim();
             const rId = document.getElementById('room-code-input').value.trim().toUpperCase();
             
-            if (!name) return showMessage("Wpisz swoje imię!", true);
-            if (!rId || rId.length !== 5) return showMessage("Nieprawidłowy kod.", true);
+            if (!name) return customAlert("Uwaga", "Podaj swoje imię.");
+            if (!rId || rId.length !== 5) return customAlert("Uwaga", "Kod musi mieć 5 znaków.");
             
-            showLoading(true, "Dołączanie...");
+            showLoading(true, "Łączenie...");
             
             try {
                 const roomSnap = await getDoc(getRoomRef(rId));
                 if (!roomSnap.exists()) {
                     showLoading(false);
-                    return showMessage("Pokój nie istnieje!", true);
+                    return customAlert("Błąd", "Taki pokój nie istnieje.");
                 }
                 
                 const roomData = roomSnap.data();
-                if (roomData.status !== 'lobby') {
-                    showLoading(false);
-                    return showMessage("Gra już trwa!", true);
-                }
-
+                
+                // Jeśli dołączamy w trakcie gry, ustawiamy jako obserwatora na ten moment
+                // Dodajemy gracza do tablicy players, ale on nie ma roli w trwającej grze
                 await updateDoc(getRoomRef(rId), {
                     [`players.${userId}`]: { name: name, joinedAt: Date.now() }
                 });
@@ -540,8 +658,7 @@
                 joinRoomLogic(rId, name, roomData.hostId === userId);
             } catch (err) {
                 showLoading(false);
-                showMessage("Błąd dołączania.", true);
-                console.error(err);
+                customAlert("Błąd", "Nie udało się połączyć z pokojem.");
             }
         };
 
@@ -553,55 +670,38 @@
             try {
                 const newUrl = window.location.protocol + "//" + window.location.host + window.location.pathname + '?r=' + rId;
                 window.history.replaceState({path: newUrl}, '', newUrl);
-            } catch(e) {
-                console.log("Cannot rewrite history in this environment (likely a blob/iframe). Skipping.");
-            }
+            } catch(e) {}
 
             document.getElementById('display-room-code').innerText = rId;
             
             if (isHost) {
                 document.getElementById('host-controls').classList.remove('hidden');
-                document.getElementById('host-settings').classList.remove('hidden');
-                document.getElementById('waiting-msg').classList.add('hidden');
-                
-                // Gen QR
                 document.getElementById('qr-container').classList.remove('hidden');
+                document.getElementById('waiting-msg').classList.add('hidden');
                 if(!qrCodeObj) {
                     const fallbackUrl = window.location.href.split('?')[0] + '?r=' + rId;
                     qrCodeObj = new QRCode(document.getElementById("qrcode"), {
                         text: window.history.state ? window.location.href : fallbackUrl,
-                        width: 128,
-                        height: 128,
-                        colorDark : "#0f172a",
-                        colorLight : "#ffffff"
+                        width: 140, height: 140, colorDark : "#0f172a", colorLight : "#ffffff"
                     });
                 }
             } else {
                 document.getElementById('host-controls').classList.add('hidden');
-                document.getElementById('host-settings').classList.add('hidden');
-                document.getElementById('waiting-msg').classList.remove('hidden');
                 document.getElementById('qr-container').classList.add('hidden');
+                document.getElementById('waiting-msg').classList.remove('hidden');
             }
 
             subscribeToRoom(rId);
-            showScreen('screen-lobby');
         }
 
         window.leaveRoom = async () => {
             if (!currentRoomId) return;
             if (unsubscribeRoom) unsubscribeRoom();
-            
-            if (localRoomState && localRoomState.players[userId]) {
-                try {
-                    const players = {...localRoomState.players};
-                    delete players[userId];
-                    await updateDoc(getRoomRef(currentRoomId), { players: players });
-                } catch(e) {}
-            }
-            
+            // Nie usuwamy go fizycznie z bazy, by mógł wrócić. Po prostu czyścimy UI.
             currentRoomId = null;
             localRoomState = null;
             isHost = false;
+            isSpectator = false;
             
             try {
                 const newUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
@@ -611,90 +711,94 @@
             showScreen('screen-login');
         }
 
-        // Host settings sync
         window.updateRoomSettings = async () => {
             if (!isHost || !currentRoomId) return;
-            const cat = document.getElementById('setting-category').value;
-            const imp = parseInt(document.getElementById('setting-impostors').value);
-            
             await updateDoc(getRoomRef(currentRoomId), {
-                'settings.category': cat,
-                'settings.impostors': imp
+                'settings.category': document.getElementById('setting-category').value,
+                'settings.impostors': parseInt(document.getElementById('setting-impostors').value)
             });
         };
 
         window.kickPlayer = async (pId) => {
             if (!isHost || !currentRoomId) return;
-            if (confirm("Czy na pewno chcesz wyrzucić tego gracza z pokoju?")) {
-                try {
-                    const players = {...localRoomState.players};
-                    delete players[pId];
-                    await updateDoc(getRoomRef(currentRoomId), { players: players });
-                } catch(e) {
-                    console.error("Błąd usuwania gracza:", e);
-                }
+            if (confirm("Wyrzucić gracza?")) {
+                const players = {...localRoomState.players};
+                delete players[pId];
+                await updateDoc(getRoomRef(currentRoomId), { players: players });
             }
         };
 
-        // Realtime Subscription
+        // ==========================================
+        // REALTIME SYNC (THE CORE)
+        // ==========================================
         function subscribeToRoom(rId) {
             if (unsubscribeRoom) unsubscribeRoom();
             
             unsubscribeRoom = onSnapshot(getRoomRef(rId), (docSnap) => {
                 if (!docSnap.exists()) {
-                    showMessage("Pokój został zamknięty.", true);
+                    customAlert("Pokój zamknięty", "Host usunął pokój lub wygasł.");
                     leaveRoom();
                     return;
                 }
                 
                 const data = docSnap.data();
 
-                // Sprawdzanie czy gracz został wyrzucony z pokoju przez Hosta
                 if (data.players && !data.players[userId]) {
-                    showMessage("Zostałeś wyrzucony z pokoju przez Hosta.", true);
-                    currentRoomId = null;
-                    localRoomState = null;
-                    isHost = false;
-                    try {
-                        const newUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
-                        window.history.replaceState({path: newUrl}, '', newUrl);
-                    } catch(e){}
-                    showScreen('screen-login');
-                    if (unsubscribeRoom) unsubscribeRoom();
+                    customAlert("Wyrzucono", "Zostałeś usunięty przez hosta.");
+                    leaveRoom();
                     return;
                 }
 
                 localRoomState = data;
-                
                 if (data.hostId === userId) isHost = true;
 
-                // Sync lobby UI
-                if (data.status === 'lobby') {
-                    applyTheme('default'); // Zresetuj motyw w lobby
-                    renderLobby(data);
-                    if (document.getElementById('screen-lobby').classList.contains('active') === false) {
-                        showScreen('screen-lobby');
+                // SPECTATOR LOGIC
+                if (data.status !== 'lobby') {
+                    // Check if player has a role in the ongoing/finished game
+                    if (!data.gameData || !data.gameData.roles || !data.gameData.roles[userId]) {
+                        isSpectator = true;
+                    } else {
+                        isSpectator = false;
                     }
+                } else {
+                    isSpectator = false; // W lobby nikt nie jest obserwatorem
+                }
+
+                // SCREEN ROUTING
+                if (data.status === 'lobby') {
+                    applyTheme('default');
+                    renderLobby(data);
+                    if (!document.getElementById('screen-lobby').classList.contains('active')) showScreen('screen-lobby');
                 } 
                 else if (data.status === 'playing') {
-                    if (document.getElementById('screen-game').classList.contains('active') === false) {
-                        // Resets hidden view automatically when new game starts
-                        document.getElementById('hidden-role-view').classList.remove('hidden');
-                        document.getElementById('revealed-role-view').classList.add('hidden');
-                        document.getElementById('impostor-guess-input').value = '';
-                        showScreen('screen-game');
+                    if (isSpectator) {
+                        if (!document.getElementById('screen-spectator').classList.contains('active')) showScreen('screen-spectator');
+                    } else {
+                        if (!document.getElementById('screen-game').classList.contains('active')) {
+                            // Reset card state
+                            document.getElementById('role-card').classList.remove('is-flipped');
+                            document.getElementById('impostor-guess-input').value = '';
+                            showScreen('screen-game');
+                        }
+                        renderGame(data);
                     }
-                    renderGame(data);
                 }
                 else if (data.status === 'results') {
-                    renderResults(data);
-                    if (document.getElementById('screen-results').classList.contains('active') === false) {
-                        showScreen('screen-results');
+                    if (isSpectator) {
+                        // Może oglądać wyniki mimo że nie grał
+                        renderResults(data);
+                        if (!document.getElementById('screen-results').classList.contains('active')) showScreen('screen-results');
+                    } else {
+                        renderResults(data);
+                        if (!document.getElementById('screen-results').classList.contains('active')) showScreen('screen-results');
                     }
                 }
             });
         }
 
+        // ==========================================
+        // RENDERERS
+        // ==========================================
         function renderLobby(data) {
             const players = data.players || {};
             const pList = document.getElementById('players-list');
@@ -709,19 +813,16 @@
                 const isPHost = id === data.hostId;
                 const score = data.scores ? (data.scores[id] || 0) : 0;
                 
-                let kickBtn = '';
-                if (isHost && !isMe) {
-                    kickBtn = `<button onclick="kickPlayer('${id}')" class="bg-red-600 hover:bg-red-500 text-white text-xs font-bold px-2 py-1 rounded ml-2 uppercase">Wyrzuć</button>`;
-                }
+                let kickBtn = (isHost && !isMe) ? `<button onclick="kickPlayer('${id}')" class="text-red-500 hover:text-red-400 text-[10px] font-black uppercase tracking-wider ml-3 bg-red-950/30 px-2 py-1 rounded border border-red-900/50">Usuń</button>` : '';
 
                 pList.innerHTML += `
-                    <div class="bg-slate-800 rounded-lg p-3 flex justify-between items-center border ${isMe ? 'border-yellow-500' : 'border-slate-700'}">
-                        <div class="font-bold ${isMe ? 'text-yellow-500' : 'text-white'} flex items-center">
-                            ${p.name} ${isMe ? '(Ty)' : ''}
-                            <span class="ml-2 bg-yellow-500/20 text-yellow-500 text-xs px-2 py-1 rounded border border-yellow-500/30">${score} pkt</span>
+                    <div class="bg-slate-800/60 backdrop-blur-sm rounded-xl p-3 flex justify-between items-center border ${isMe ? 'border-yellow-500/50' : 'border-slate-700'} shadow-sm">
+                        <div class="font-bold ${isMe ? 'text-yellow-400' : 'text-slate-200'} flex items-center text-sm">
+                            ${p.name} ${isMe ? '<span class="ml-1 opacity-50">(Ty)</span>' : ''}
                         </div>
-                        <div>
-                            ${isPHost ? '<span class="text-xs bg-slate-700 px-2 py-1 rounded text-slate-300 font-bold uppercase">Host</span>' : ''}
+                        <div class="flex items-center">
+                            <span class="bg-slate-900 text-yellow-500 text-[10px] font-black px-2 py-1 rounded-md border border-slate-700 shadow-inner">${score} PKT</span>
+                            ${isPHost ? '<span class="ml-2 text-[10px] bg-yellow-500 text-slate-900 px-2 py-1 rounded-md font-black uppercase tracking-widest">Host</span>' : ''}
                             ${kickBtn}
                         </div>
                     </div>
@@ -730,60 +831,37 @@
 
             if (isHost) {
                 const startBtn = document.getElementById('start-game-btn');
-                if (pIds.length >= 3) {
-                    startBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                } else {
-                    startBtn.classList.add('opacity-50', 'cursor-not-allowed');
-                }
+                if (pIds.length >= 3) startBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                else startBtn.classList.add('opacity-50', 'cursor-not-allowed');
                 
-                if (document.activeElement.id !== 'setting-category') {
-                    document.getElementById('setting-category').value = data.settings.category;
-                }
-                if (document.activeElement.id !== 'setting-impostors') {
-                    document.getElementById('setting-impostors').value = data.settings.impostors;
-                }
+                if (document.activeElement.id !== 'setting-category') document.getElementById('setting-category').value = data.settings.category;
+                if (document.activeElement.id !== 'setting-impostors') document.getElementById('setting-impostors').value = data.settings.impostors;
             }
         }
-
-        // ==========================================
-        // GAMEPLAY
-        // ==========================================
 
         window.startGame = async () => {
             if (!isHost || !localRoomState) return;
             const playersIds = Object.keys(localRoomState.players || {});
             
-            if (playersIds.length < 3) {
-                return showMessage("Minimum 3 graczy!", true);
-            }
+            if (playersIds.length < 3) return customAlert("Brak graczy", "Potrzebujesz minimum 3 osób.");
 
             let impCount = localRoomState.settings.impostors;
-            if (impCount >= playersIds.length) {
-                impCount = playersIds.length - 1; // max all minus 1 conceptually, but allow all if they really want
-            }
+            if (impCount >= playersIds.length) impCount = playersIds.length - 1;
 
-            // Pick Word
             let cat = localRoomState.settings.category;
             if (cat === "Losowe") {
                 const keys = Object.keys(CATEGORIES);
                 cat = keys[Math.floor(Math.random() * keys.length)];
             }
             
-            // Zabezpieczenie przed usunięciem kategorii podczas gry
             const wordsList = CATEGORIES[cat] || Object.values(CATEGORIES)[0] || DEFAULT_CATEGORIES["Motoryzacja"];
-            
-            // Unikanie powtórzeń haseł
             let usedWords = localRoomState.usedWords || [];
             let availableWords = wordsList.filter(w => !usedWords.includes(w));
-            if (availableWords.length === 0) {
-                availableWords = wordsList; // Reset puli jeśli zużyto wszystkie z kategorii
-                usedWords = [];
-            }
+            if (availableWords.length === 0) { availableWords = wordsList; usedWords = []; }
 
             const secretWord = availableWords[Math.floor(Math.random() * availableWords.length)];
             usedWords.push(secretWord);
 
-            // Assign Roles
             let shuffled = [...playersIds].sort(() => 0.5 - Math.random());
             const roles = {};
             const impostors = [];
@@ -793,25 +871,13 @@
                 roles[impId] = 'impostor';
                 impostors.push(impId);
             }
-            
-            shuffled.forEach(pId => {
-                roles[pId] = 'citizen';
-            });
-
-            // Speaking Order
+            shuffled.forEach(pId => roles[pId] = 'citizen');
             const order = [...playersIds].sort(() => 0.5 - Math.random());
 
             await updateDoc(getRoomRef(currentRoomId), {
                 status: 'playing',
                 usedWords: usedWords,
-                gameData: {
-                    category: cat, // Zapisujemy by pobrać do motywu
-                    secretWord: secretWord,
-                    roles: roles,
-                    order: order,
-                    impostors: impostors,
-                    votes: {} // pId -> votedForId
-                }
+                gameData: { category: cat, secretWord: secretWord, roles: roles, order: order, impostors: impostors, votes: {} }
             });
         };
 
@@ -819,38 +885,34 @@
             const myRole = data.gameData.roles[userId];
             const isImp = myRole === 'impostor';
             
-            document.getElementById('my-role-title').innerText = isImp ? 'JESTEŚ INPOSTOREM' : 'JESTEŚ GRACZEM';
-            document.getElementById('my-role-title').className = `text-3xl font-black mb-2 uppercase tracking-wide ${isImp ? 'text-red-500' : 'text-blue-400'}`;
+            document.getElementById('my-role-title').innerText = isImp ? 'INPOSTOR' : 'OBYWATEL';
+            document.getElementById('my-role-title').className = `text-2xl font-black mb-1 uppercase tracking-widest ${isImp ? 'text-red-500' : 'text-blue-400'}`;
             
             document.getElementById('secret-word-display').innerText = isImp ? '???' : data.gameData.secretWord;
-            document.getElementById('secret-word-display').className = `text-3xl font-black py-3 rounded-lg border break-words px-2 ${isImp ? 'text-red-500 bg-red-950 border-red-900' : 'text-white bg-slate-900 border-slate-700'}`;
-            document.getElementById('role-subtitle').innerText = isImp ? 'Nie znasz hasła. Blefuj!' : 'Tajne słowo';
+            document.getElementById('secret-word-display').className = `text-3xl font-black bg-black/40 py-2 w-full rounded-xl border break-words px-2 shadow-inner ${isImp ? 'text-red-500 border-red-900/50' : 'text-white border-white/10'}`;
+            document.getElementById('role-subtitle').innerText = isImp ? 'Zgadnij hasło lub blefuj' : 'Twoje tajne hasło to';
 
-            if (isImp) {
-                document.getElementById('impostor-action-container').classList.remove('hidden');
-            } else {
-                document.getElementById('impostor-action-container').classList.add('hidden');
-            }
+            const actionCont = document.getElementById('impostor-action-container');
+            if (isImp) actionCont.classList.remove('hidden');
+            else actionCont.classList.add('hidden');
 
             const startingPlayerId = data.gameData.order[0];
             document.getElementById('starting-player-info').innerHTML = `Zaczyna: <span class="text-yellow-400">${data.players[startingPlayerId].name}</span>`;
 
-            // Speaking Order
             const orderList = document.getElementById('speaking-order-list');
             orderList.innerHTML = '';
             data.gameData.order.forEach((pId, idx) => {
                 const pName = data.players[pId].name;
-                orderList.innerHTML += `<span class="bg-slate-800 border border-slate-600 rounded-full px-3 py-1 text-sm font-bold text-slate-300 shadow-sm">${idx + 1}. ${pName}</span>`;
+                orderList.innerHTML += `<span class="bg-black/30 border border-slate-600/50 rounded-full px-3 py-1 text-xs font-bold text-slate-300 shadow-sm">${idx + 1}. ${pName}</span>`;
             });
 
-            // Aktywacja motywu wizualnego na bazie wylosowanej kategorii
             applyTheme(data.gameData.category || "Losowe");
 
-            // Okrągły stół głosowania
+            // Build Voting Table
             const vTable = document.getElementById('voting-table-container');
-            const pIds = Object.keys(data.players);
+            // We only show players who are actually in the game (gameData.roles)
+            const pIds = Object.keys(data.gameData.roles);
             
-            // Budujemy stół na nowo tylko jeśli zmieniła się liczba graczy
             if (vTable.children.length === 0 || vTable.dataset.count != pIds.length) {
                 vTable.innerHTML = '';
                 vTable.dataset.count = pIds.length;
@@ -862,8 +924,8 @@
                     node.onclick = () => { if (pId !== userId) castVote(pId); };
                     
                     const nameSpan = document.createElement('span');
-                    nameSpan.className = 'text-xs font-bold text-white truncate w-full text-center px-1';
-                    nameSpan.innerText = data.players[pId].name.substring(0, 7);
+                    nameSpan.className = 'text-[10px] font-bold text-white truncate w-full text-center px-1 mt-1';
+                    nameSpan.innerText = data.players[pId] ? data.players[pId].name.substring(0, 7) : 'Ktoś';
                     
                     const dotsContainer = document.createElement('div');
                     dotsContainer.id = `dots-container-${pId}`;
@@ -874,23 +936,19 @@
                     vTable.appendChild(node);
                 });
                 
-                // Opóźnione pozycjonowanie na okręgu
                 setTimeout(() => {
-                    const radius = 38; // 38% odległości od centrum
+                    const radius = 35; // %
                     pIds.forEach((pId, i) => {
-                        const angle = (i / pIds.length) * 2 * Math.PI - Math.PI / 2; // Zaczynamy od góry (godz. 12)
+                        const angle = (i / pIds.length) * 2 * Math.PI - Math.PI / 2;
                         const x = 50 + radius * Math.cos(angle);
                         const y = 50 + radius * Math.sin(angle);
                         const node = document.getElementById(`player-node-${pId}`);
-                        if(node) {
-                            node.style.left = `${x}%`;
-                            node.style.top = `${y}%`;
-                        }
+                        if(node) { node.style.left = `${x}%`; node.style.top = `${y}%`; }
                     });
                 }, 10);
             }
             
-            // Zbieranie informacji o głosach
+            // Sync Votes
             const currentVotes = data.gameData.votes || {};
             const voteCounts = {}; 
             
@@ -902,77 +960,50 @@
                 });
             }
             
-            // Aktualizacja stylów bąbelków i kropek u dołu
             pIds.forEach(pId => {
                 const node = document.getElementById(`player-node-${pId}`);
                 if (!node) return;
                 
-                const amIVotingForThis = Array.isArray(currentVotes[userId]) ? currentVotes[userId].includes(pId) : (currentVotes[userId] === pId);
+                const myV = currentVotes[userId];
+                const amIVotingForThis = Array.isArray(myV) ? myV.includes(pId) : (myV === pId);
+                
                 if (amIVotingForThis) node.classList.add('selected');
                 else node.classList.remove('selected');
                 
                 const dotsContainer = document.getElementById(`dots-container-${pId}`);
                 if (dotsContainer) {
                     dotsContainer.innerHTML = '';
-                    if (voteCounts[pId]) {
-                        voteCounts[pId].forEach(() => {
-                            dotsContainer.innerHTML += '<span class="voter-dot" style="margin: 0 1px;"></span>';
-                        });
-                    }
+                    if (voteCounts[pId]) voteCounts[pId].forEach(() => dotsContainer.innerHTML += '<span class="voter-dot"></span>');
                 }
             });
             
-            // Wykrywanie i wyzwalanie animacji dla NOWYCH głosów
+            // Flying Particles Animation
             for (let vId in currentVotes) {
                 const currentTargets = Array.isArray(currentVotes[vId]) ? currentVotes[vId] : (currentVotes[vId] ? [currentVotes[vId]] : []);
                 const prevTargets = Array.isArray(previousVotes[vId]) ? previousVotes[vId] : (previousVotes[vId] ? [previousVotes[vId]] : []);
                 
                 const newTargets = currentTargets.filter(t => !prevTargets.includes(t));
-                newTargets.forEach(tId => {
-                    animateVote(vId, tId);
-                });
+                newTargets.forEach(tId => animateVote(vId, tId));
             }
-            
-            // Zapisz stan głosów na później
             previousVotes = JSON.parse(JSON.stringify(currentVotes));
 
-            // Host controls
+            // Host End Game button sync
             if (isHost) {
                 document.getElementById('end-game-container').classList.remove('hidden');
-                
-                const totalPlayers = pIds.length;
-                // Sprawdzamy ilu graczy oddało jakikolwiek głos
                 const playersVoted = pIds.filter(id => {
-                    const tv = votes[id];
+                    const tv = currentVotes[id];
                     return Array.isArray(tv) ? tv.length > 0 : !!tv;
                 }).length;
                 
                 const progressEl = document.getElementById('vote-progress');
-                progressEl.innerText = `Zagłosowało: ${playersVoted} / ${totalPlayers}`;
-                
-                if (playersVoted >= totalPlayers) {
-                    progressEl.className = "text-center text-sm font-bold mb-2 text-green-400 animate-pulse";
-                } else {
-                    progressEl.className = "text-center text-sm font-bold mb-2 text-yellow-500";
-                }
+                progressEl.innerText = `Zagłosowało: ${playersVoted} / ${pIds.length}`;
+                if (playersVoted >= pIds.length) progressEl.className = "text-center text-xs font-bold mb-3 uppercase tracking-widest text-green-400 animate-pulse";
+                else progressEl.className = "text-center text-xs font-bold mb-3 uppercase tracking-widest text-yellow-500 opacity-80";
             } else {
                 document.getElementById('end-game-container').classList.add('hidden');
             }
         }
 
-        window.toggleRoleReveal = () => {
-            const hiddenView = document.getElementById('hidden-role-view');
-            const revealedView = document.getElementById('revealed-role-view');
-            if (hiddenView.classList.contains('hidden')) {
-                hiddenView.classList.remove('hidden');
-                revealedView.classList.add('hidden');
-            } else {
-                hiddenView.classList.add('hidden');
-                revealedView.classList.remove('hidden');
-            }
-        };
-
-        // Tworzy i animuje przelatującą kropkę głosu (Partikla)
         function animateVote(fromId, toId) {
             const vTable = document.getElementById('voting-table-container');
             const fromEl = document.getElementById(`player-node-${fromId}`);
@@ -983,42 +1014,35 @@
             particle.className = 'vote-particle';
             vTable.appendChild(particle);
             
-            // Start w środku głosującego
             particle.style.left = fromEl.style.left;
             particle.style.top = fromEl.style.top;
-            
-            // Wymuszenie reflow dla przeglądarki, by złapała początkową pozycję CSS
-            particle.getBoundingClientRect();
-            
-            // Cel: środek wytypowanego gracza
+            particle.getBoundingClientRect(); // force reflow
             particle.style.left = toEl.style.left;
             particle.style.top = toEl.style.top;
             
-            // Usunięcie elementu po zakończeniu animacji (0.5s z CSS)
-            setTimeout(() => {
-                particle.remove();
-            }, 500);
+            setTimeout(() => particle.remove(), 600);
         }
 
         window.submitImpostorGuess = async () => {
             if (!currentRoomId || !localRoomState || localRoomState.status !== 'playing') return;
             const guess = document.getElementById('impostor-guess-input').value.trim();
-            if(!guess) return showMessage("Wpisz hasło!", true);
+            if(!guess) return customAlert("Puste pole", "Wpisz jakieś słowo!");
             
-            if(!confirm("Masz tylko 1 próbę! Jeśli się pomylisz - gra natychmiast się kończy. Jesteś pewien?")) return;
+            if(!confirm("Uwaga: Masz tylko JEDNĄ próbę. Pudło = przegrywasz. Strzelasz?")) return;
 
             const isCorrect = guess.toLowerCase() === localRoomState.gameData.secretWord.toLowerCase();
-            
             const data = localRoomState;
             const scores = data.scores || {};
-            const roles = data.gameData.roles || {};
             const impostors = data.gameData.impostors || [];
-            const citizens = Object.keys(roles).filter(id => roles[id] === 'citizen');
 
-            // Przyznawanie punktów
             if (isCorrect) {
+                // Impostors guessed correctly -> they get points!
                 impostors.forEach(id => { scores[id] = (scores[id] || 0) + 1; });
             } else {
+                // Strict scoring doesn't apply here for citizens, group wins automatically by default rule
+                // We'll give all citizens a point for surviving.
+                const roles = data.gameData.roles || {};
+                const citizens = Object.keys(roles).filter(id => roles[id] === 'citizen');
                 citizens.forEach(id => { scores[id] = (scores[id] || 0) + 1; });
             }
 
@@ -1026,11 +1050,7 @@
                 status: 'results',
                 scores: scores,
                 'gameData.impostorsWon': isCorrect,
-                'gameData.guessEvent': {
-                     playerId: userId,
-                     guess: guess,
-                     isCorrect: isCorrect
-                }
+                'gameData.guessEvent': { playerId: userId, guess: guess, isCorrect: isCorrect }
             });
         };
 
@@ -1041,17 +1061,17 @@
             const myVotes = Array.isArray(currentVotes[userId]) ? currentVotes[userId] : (currentVotes[userId] ? [currentVotes[userId]] : []);
             
             let newVotes = [...myVotes];
-            if (newVotes.includes(targetId)) {
-                newVotes = newVotes.filter(id => id !== targetId); // Usuń głos
-            } else {
-                newVotes.push(targetId); // Dodaj głos
-            }
+            if (newVotes.includes(targetId)) newVotes = newVotes.filter(id => id !== targetId); 
+            else newVotes.push(targetId); 
             
             await updateDoc(getRoomRef(currentRoomId), {
                 [`gameData.votes.${userId}`]: newVotes
             });
         };
 
+        // ==========================================
+        // STRICT SCORING LOGIC
+        // ==========================================
         window.endGame = async () => {
             if (!isHost || !currentRoomId || !localRoomState) return;
             
@@ -1060,35 +1080,42 @@
             const roles = data.gameData.roles || {};
             const impostors = data.gameData.impostors || [];
             const citizens = Object.keys(roles).filter(id => roles[id] === 'citizen');
-            
-            // Podliczanie głosów
             const votes = data.gameData.votes || {};
+            
+            // 1. Group outcome (Did impostors survive the most voted?)
             const tallies = {};
-            Object.keys(data.players).forEach(pId => tallies[pId] = 0);
+            Object.keys(roles).forEach(pId => tallies[pId] = 0);
             for (let vId in votes) {
                 const targets = Array.isArray(votes[vId]) ? votes[vId] : (votes[vId] ? [votes[vId]] : []);
                 targets.forEach(tId => { if (tallies[tId] !== undefined) tallies[tId]++; });
             }
             
-            // Kto ma najwięcej głosów
             let maxVotes = 0;
-            for (let pId in tallies) {
-                if (tallies[pId] > maxVotes) maxVotes = tallies[pId];
-            }
-            
-            // Osoby z największą ilością głosów (może być remis)
+            for (let pId in tallies) if (tallies[pId] > maxVotes) maxVotes = tallies[pId];
             const mostVoted = Object.keys(tallies).filter(pId => tallies[pId] === maxVotes && maxVotes > 0);
             
-            // Czy Inpostor jest w grupie najczęściej typowanych?
             const caughtImpostor = mostVoted.some(pId => impostors.includes(pId));
             const impostorsWon = !caughtImpostor; 
             
-            // Przyznawanie punktów
             if (impostorsWon) {
+                // Impostors get a point if they win the round globally
                 impostors.forEach(id => { scores[id] = (scores[id] || 0) + 1; });
-            } else {
-                citizens.forEach(id => { scores[id] = (scores[id] || 0) + 1; });
             }
+
+            // 2. Strict Individual Scoring for Citizens
+            // Musisz wytypować dokładnie zbiór impostorów
+            citizens.forEach(cId => {
+                const cVotes = votes[cId] || [];
+                const votedArray = Array.isArray(cVotes) ? cVotes : [cVotes];
+                
+                // Sprawdzamy czy zbiory są identyczne
+                const isExactMatch = votedArray.length === impostors.length && 
+                                     votedArray.every(id => impostors.includes(id));
+                
+                if (isExactMatch) {
+                    scores[cId] = (scores[cId] || 0) + 1;
+                }
+            });
 
             await updateDoc(getRoomRef(currentRoomId), {
                 status: 'results',
@@ -1100,17 +1127,13 @@
         function renderResults(data) {
             document.getElementById('results-secret-word').innerText = data.gameData.secretWord;
             
-            const impNames = data.gameData.impostors.map(id => data.players[id] ? data.players[id].name : 'Nieznany').join(', ');
+            const impNames = data.gameData.impostors.map(id => data.players[id] ? data.players[id].name : 'Ktoś').join(', ');
             document.getElementById('results-impostors').innerText = impNames;
 
-            // Wyświetlanie baneru ze zwycięzcą
             const winnerEl = document.getElementById('results-winner');
             if (data.gameData.impostorsWon !== undefined) {
-                 winnerEl.innerText = data.gameData.impostorsWon ? "Wygrywają Inpostorzy! 😈" : "Wygrywają Gracze! 🕵️‍♂️";
-                 winnerEl.className = `text-2xl font-black mb-4 uppercase text-center ${data.gameData.impostorsWon ? 'text-red-500' : 'text-blue-500'}`;
+                 winnerEl.innerHTML = data.gameData.impostorsWon ? "Triumf<br><span class='text-red-500'>Inpostorów</span>" : "Zwycięstwo<br><span class='text-blue-400'>Obywateli</span>";
                  winnerEl.classList.remove('hidden');
-            } else {
-                 winnerEl.classList.add('hidden');
             }
 
             const guessEvent = data.gameData.guessEvent;
@@ -1119,13 +1142,13 @@
                 const guesserName = data.players[guessEvent.playerId].name;
                 const correct = guessEvent.isCorrect;
                 guessMsg.innerHTML = `
-                    <div class="p-4 rounded-xl border-2 shadow-lg ${correct ? 'bg-red-950/50 border-red-500' : 'bg-green-950/50 border-green-500'}">
-                        <p class="text-xs uppercase text-slate-300 font-bold mb-1">Inpostor odgaduje hasło!</p>
-                        <p class="text-xl font-black mb-3 ${correct ? 'text-red-500' : 'text-green-500'}">
-                            ${guesserName} strzela: "${guessEvent.guess}"
+                    <div class="p-4 rounded-xl border shadow-2xl ${correct ? 'bg-red-950/80 border-red-500' : 'bg-green-950/80 border-green-500'}">
+                        <p class="text-[10px] uppercase text-slate-300 font-bold tracking-widest mb-1">Strzał Oszusta</p>
+                        <p class="text-lg font-black mb-3 ${correct ? 'text-red-400' : 'text-green-400'}">
+                            ${guesserName}: "${guessEvent.guess}"
                         </p>
-                        <div class="inline-block px-4 py-2 rounded bg-slate-900 border ${correct ? 'border-red-500 text-red-400' : 'border-green-500 text-green-400'} font-black uppercase tracking-wider text-sm shadow-md">
-                            ${correct ? 'INPOSTOR WYGRYWA! 🎉' : 'BŁĘDNE HASŁO! GRUPA WYGRYWA! 🎉'}
+                        <div class="inline-block px-3 py-1 rounded bg-black/40 border ${correct ? 'border-red-500 text-red-500' : 'border-green-500 text-green-500'} font-black uppercase tracking-widest text-[10px]">
+                            ${correct ? 'Oszust Trafił! 🎉' : 'Pudło! Obywatele Wygrywają! 🎉'}
                         </div>
                     </div>
                 `;
@@ -1136,35 +1159,33 @@
 
             const sumList = document.getElementById('vote-summary-list');
             sumList.innerHTML = '';
-            
             const votes = data.gameData.votes || {};
-            const pIds = Object.keys(data.players);
+            // List players from the game context
+            const pIds = Object.keys(data.gameData.roles);
             
             pIds.forEach(voterId => {
-                const voterName = data.players[voterId].name;
+                const voterName = data.players[voterId] ? data.players[voterId].name : 'Ktoś';
                 const targets = votes[voterId];
                 
                 let targetNames = '-';
                 if (Array.isArray(targets) && targets.length > 0) {
-                     targetNames = targets.map(tId => data.players[tId] ? data.players[tId].name : 'Nieznany').join(', ');
-                } else if (typeof targets === 'string' && targets) { // Wsparcie dla starych gier
-                     targetNames = data.players[targets] ? data.players[targets].name : 'Nieznany';
+                     targetNames = targets.map(tId => data.players[tId] ? data.players[tId].name : 'Ktoś').join(', ');
+                } else if (typeof targets === 'string' && targets) {
+                     targetNames = data.players[targets] ? data.players[targets].name : 'Ktoś';
                 }
+
+                // Wizualizacja czy głos był poprawny (strict rule display)
+                const impostors = data.gameData.impostors;
+                const vArr = Array.isArray(targets) ? targets : (targets ? [targets] : []);
+                const isExact = vArr.length === impostors.length && vArr.every(id => impostors.includes(id));
+                const exactBadge = isExact ? `<span class="ml-2 text-[9px] bg-green-500/20 text-green-400 px-1 py-0.5 rounded border border-green-500/50 uppercase">+1 PKT</span>` : '';
 
                 if (targetNames !== '-') {
                     sumList.innerHTML += `
-                        <div class="bg-slate-800 rounded p-2 flex justify-between items-center border border-slate-700">
-                            <span class="text-slate-300 font-bold">${voterName}</span>
-                            <span class="text-slate-500 mx-2 text-xs">głosuje na</span>
-                            <span class="text-white font-bold text-right">${targetNames}</span>
-                        </div>
-                    `;
-                } else {
-                    sumList.innerHTML += `
-                        <div class="bg-slate-900 rounded p-2 flex justify-between items-center border border-slate-800 opacity-50">
-                            <span class="text-slate-500 font-bold">${voterName}</span>
-                            <span class="text-slate-600 mx-2 text-xs">brak głosu</span>
-                            <span>-</span>
+                        <div class="bg-black/30 rounded-lg p-2 px-3 flex justify-between items-center border border-white/5">
+                            <span class="text-slate-300 font-bold text-xs">${voterName}</span>
+                            <div class="flex-grow border-b border-dashed border-slate-700/50 mx-2"></div>
+                            <span class="text-white font-bold text-xs text-right">${targetNames}${exactBadge}</span>
                         </div>
                     `;
                 }
@@ -1181,12 +1202,8 @@
 
         window.backToLobby = async () => {
             if (!isHost || !currentRoomId) return;
-            await updateDoc(getRoomRef(currentRoomId), {
-                status: 'lobby',
-                gameData: {}
-            });
+            await updateDoc(getRoomRef(currentRoomId), { status: 'lobby', gameData: {} });
         };
-
     </script>
 </body>
 </html>
