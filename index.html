@@ -282,14 +282,14 @@
             <div class="perspective-1000 w-full max-w-sm h-72 mb-10 cursor-pointer group select-none" id="role-card" onclick="flipCard()">
                 <div id="card-inner" class="relative w-full h-full transform-style-3d shadow-2xl rounded-[2rem] transition-transform duration-700 ease-out group-hover:scale-[1.02]">
                     <!-- Przód karty (Zakryta) -->
-                    <div id="card-front" class="role-card-front absolute inset-0 backface-hidden rounded-[2rem] border-2 border-white/15 flex flex-col items-center justify-center bg-gradient-to-br from-slate-800 via-slate-900 to-indigo-950 shadow-xl">
+                    <div id="card-front" class="role-card-front absolute inset-0 rounded-[2rem] border-2 border-white/15 flex flex-col items-center justify-center bg-gradient-to-br from-slate-800 via-slate-900 to-indigo-950 shadow-xl">
                         <div class="bg-white/10 p-6 rounded-full mb-6 border border-white/10 shadow-inner">
                             <svg class="w-12 h-12 text-white/60" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
                         </div>
                         <p class="font-bold text-white/60 uppercase tracking-[0.2em] text-xs">Dotknij, aby odkryć</p>
                     </div>
                     <!-- Tył karty (Odkryta) -->
-                    <div class="role-card-back absolute inset-0 backface-hidden rounded-[2rem] border-2 flex flex-col items-center justify-center p-8 text-center overflow-hidden" id="card-back">
+                    <div class="role-card-back hidden absolute inset-0 rounded-[2rem] border-2 flex-col items-center justify-center p-8 text-center overflow-hidden" id="card-back">
                         <!-- Treść wstrzykiwana przez JS -->
                     </div>
                 </div>
@@ -888,9 +888,33 @@
         function setCardRevealedState(revealed) {
             isCardRevealed = Boolean(revealed);
             const cardInner = document.getElementById('card-inner');
-            if (!cardInner) return;
-            cardInner.classList.toggle('rotate-y-180', isCardRevealed);
+            const cardFront = document.getElementById('card-front');
+            const cardBack = document.getElementById('card-back');
+            if (!cardInner || !cardFront || !cardBack) return;
+
+            // Wyłączamy problematyczny obrót 3D na kontenerze i przełączamy warstwy bezpośrednio
+            cardInner.classList.remove('rotate-y-180');
             cardInner.classList.toggle('card-revealed', isCardRevealed);
+
+            if (isCardRevealed) {
+                cardFront.classList.add('hidden');
+                cardBack.classList.remove('hidden');
+                cardBack.classList.add('flex');
+                cardBack.style.transform = 'none';
+                cardBack.style.webkitTransform = 'none';
+                cardBack.style.opacity = '1';
+                cardBack.style.visibility = 'visible';
+                cardBack.style.pointerEvents = 'auto';
+                cardBack.style.zIndex = '10';
+            } else {
+                cardBack.classList.add('hidden');
+                cardBack.classList.remove('flex');
+                cardFront.classList.remove('hidden');
+                cardFront.classList.add('flex');
+                cardFront.style.opacity = '1';
+                cardFront.style.visibility = 'visible';
+                cardFront.style.zIndex = '10';
+            }
         }
 
         function syncImpostorPanelVisibility() {
@@ -957,7 +981,7 @@
             // Render tyłu karty
             const back = document.getElementById('card-back');
             if (isImp) {
-                back.className = "role-card-back absolute inset-0 backface-hidden rounded-[2rem] border-2 flex flex-col items-center justify-center p-8 text-center overflow-hidden bg-gradient-to-br from-red-900 to-red-950 border-red-500/50 shadow-[inset_0_0_100px_rgba(220,38,38,0.2)]";
+                back.className = `role-card-back ${isCardRevealed ? 'flex' : 'hidden'} absolute inset-0 rounded-[2rem] border-2 flex-col items-center justify-center p-8 text-center overflow-hidden bg-gradient-to-br from-red-900 to-red-950 border-red-500/50 shadow-[inset_0_0_100px_rgba(220,38,38,0.2)]`;
                 back.innerHTML = `
                     <div class="absolute top-0 w-full h-2 bg-gradient-to-r from-transparent via-red-500 to-transparent"></div>
                     <p class="text-[10px] font-bold text-red-400 uppercase tracking-[0.3em] mb-2">Twoja rola</p>
@@ -984,7 +1008,7 @@
                     hintReveal.classList.add('hidden');
                 }
             } else {
-                back.className = "role-card-back absolute inset-0 backface-hidden rounded-[2rem] border-2 flex flex-col items-center justify-center p-8 text-center overflow-hidden bg-gradient-to-br from-blue-900 to-blue-950 border-blue-400/50 shadow-[inset_0_0_100px_rgba(59,130,246,0.2)]";
+                back.className = `role-card-back ${isCardRevealed ? 'flex' : 'hidden'} absolute inset-0 rounded-[2rem] border-2 flex-col items-center justify-center p-8 text-center overflow-hidden bg-gradient-to-br from-blue-900 to-blue-950 border-blue-400/50 shadow-[inset_0_0_100px_rgba(59,130,246,0.2)]`;
                 back.innerHTML = `
                     <div class="absolute top-0 w-full h-2 bg-gradient-to-r from-transparent via-blue-400 to-transparent"></div>
                     <p class="text-[10px] font-bold text-blue-300 uppercase tracking-[0.3em] mb-2">Tajne Hasło</p>
