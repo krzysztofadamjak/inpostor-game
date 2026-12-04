@@ -166,21 +166,38 @@
         
         <!-- Role Info -->
         <div class="text-center mb-6">
-            <h2 class="text-3xl font-black text-yellow-500 mb-2 uppercase tracking-wide" id="my-role-title">ROLA</h2>
-            
-            <div class="glass-panel p-6 rounded-2xl shadow-lg border border-slate-600">
-                <p class="text-sm text-slate-400 uppercase font-bold tracking-wider mb-2" id="role-subtitle">Tajne słowo</p>
-                <div id="secret-word-display" class="text-3xl font-black text-white bg-slate-900 py-3 rounded-lg border border-slate-700 break-words px-2">
-                    HASŁO
+            <div id="role-container" class="glass-panel p-6 rounded-2xl shadow-lg border border-slate-600 cursor-pointer transition-transform active:scale-95" onclick="toggleRoleReveal()">
+                <div id="hidden-role-view">
+                    <span class="text-5xl block mb-3">👀</span>
+                    <p class="font-bold text-yellow-500 uppercase tracking-widest text-sm">Dotknij ekranu</p>
+                    <p class="text-slate-300 text-xs mt-1">aby odkryć swoją rolę i hasło</p>
+                </div>
+                <div id="revealed-role-view" class="hidden">
+                    <h2 class="text-3xl font-black mb-2 uppercase tracking-wide" id="my-role-title">ROLA</h2>
+                    <p class="text-sm text-slate-400 uppercase font-bold tracking-wider mb-2" id="role-subtitle">Tajne słowo</p>
+                    <div id="secret-word-display" class="text-3xl font-black bg-slate-900 py-3 rounded-lg border border-slate-700 break-words px-2">
+                        HASŁO
+                    </div>
                 </div>
             </div>
         </div>
 
         <!-- Speaking Order -->
         <div class="glass-panel p-4 rounded-2xl mb-6">
-            <h3 class="text-xs text-yellow-500 font-bold uppercase tracking-wider mb-3 text-center">Kolejność podpowiedzi</h3>
+            <h3 class="text-xs text-yellow-500 font-bold uppercase tracking-wider mb-2 text-center">Kolejność podpowiedzi</h3>
+            <p class="text-center text-white font-black text-lg mb-3" id="starting-player-info">Zaczyna: <span class="text-yellow-400">Gracz</span></p>
             <div id="speaking-order-list" class="flex flex-wrap gap-2 justify-center">
                 <!-- badges -->
+            </div>
+        </div>
+
+        <!-- Impostor Guess Action (Only visible for impostor) -->
+        <div id="impostor-action-container" class="glass-panel p-4 rounded-2xl mb-6 shadow-lg border border-red-900 hidden bg-red-950/30">
+            <h3 class="text-center text-red-500 font-bold mb-1 uppercase tracking-wider text-sm">Znasz hasło?</h3>
+            <p class="text-center text-red-300 text-xs mb-3">Odgadnij, by natychmiast wygrać. Tylko 1 próba!</p>
+            <div class="flex gap-2">
+                <input type="text" id="impostor-guess-input" class="w-2/3 bg-slate-900 text-white rounded-lg px-3 py-2 outline-none border border-red-900 focus:border-red-500 text-center uppercase font-bold placeholder-slate-600" placeholder="Wpisz hasło...">
+                <button onclick="submitImpostorGuess()" class="btn w-1/3 bg-red-600 hover:bg-red-500 text-white font-bold rounded-lg px-1 py-2 text-xs uppercase">Zgadnij</button>
             </div>
         </div>
 
@@ -217,6 +234,9 @@
                 Gracz 1, Gracz 2
             </div>
         </div>
+
+        <!-- Custom Guess Event Result -->
+        <div id="results-guess-event" class="w-full text-center hidden mb-6"></div>
 
         <div class="glass-panel p-4 rounded-2xl w-full mb-6">
             <h3 class="text-center text-white font-bold mb-3 uppercase tracking-wider text-sm">Kto na kogo głosował</h3>
@@ -541,10 +561,14 @@
                     }
                 } 
                 else if (data.status === 'playing') {
-                    renderGame(data);
                     if (document.getElementById('screen-game').classList.contains('active') === false) {
+                        // Resets hidden view automatically when new game starts
+                        document.getElementById('hidden-role-view').classList.remove('hidden');
+                        document.getElementById('revealed-role-view').classList.add('hidden');
+                        document.getElementById('impostor-guess-input').value = '';
                         showScreen('screen-game');
                     }
+                    renderGame(data);
                 }
                 else if (data.status === 'results') {
                     renderResults(data);
@@ -664,6 +688,15 @@
             document.getElementById('secret-word-display').className = `text-3xl font-black py-3 rounded-lg border break-words px-2 ${isImp ? 'text-red-500 bg-red-950 border-red-900' : 'text-white bg-slate-900 border-slate-700'}`;
             document.getElementById('role-subtitle').innerText = isImp ? 'Nie znasz hasła. Blefuj!' : 'Tajne słowo';
 
+            if (isImp) {
+                document.getElementById('impostor-action-container').classList.remove('hidden');
+            } else {
+                document.getElementById('impostor-action-container').classList.add('hidden');
+            }
+
+            const startingPlayerId = data.gameData.order[0];
+            document.getElementById('starting-player-info').innerHTML = `Zaczyna: <span class="text-yellow-400">${data.players[startingPlayerId].name}</span>`;
+
             // Speaking Order
             const orderList = document.getElementById('speaking-order-list');
             orderList.innerHTML = '';
@@ -716,6 +749,37 @@
             }
         }
 
+        window.toggleRoleReveal = () => {
+            const hiddenView = document.getElementById('hidden-role-view');
+            const revealedView = document.getElementById('revealed-role-view');
+            if (hiddenView.classList.contains('hidden')) {
+                hiddenView.classList.remove('hidden');
+                revealedView.classList.add('hidden');
+            } else {
+                hiddenView.classList.add('hidden');
+                revealedView.classList.remove('hidden');
+            }
+        };
+
+        window.submitImpostorGuess = async () => {
+            if (!currentRoomId || !localRoomState || localRoomState.status !== 'playing') return;
+            const guess = document.getElementById('impostor-guess-input').value.trim();
+            if(!guess) return showMessage("Wpisz hasło!", true);
+            
+            if(!confirm("Masz tylko 1 próbę! Jeśli się pomylisz - gra natychmiast się kończy. Jesteś pewien?")) return;
+
+            const isCorrect = guess.toLowerCase() === localRoomState.gameData.secretWord.toLowerCase();
+
+            await updateDoc(getRoomRef(currentRoomId), {
+                status: 'results',
+                'gameData.guessEvent': {
+                     playerId: userId,
+                     guess: guess,
+                     isCorrect: isCorrect
+                }
+            });
+        };
+
         window.castVote = async (targetId) => {
             if (!currentRoomId || !localRoomState || localRoomState.status !== 'playing') return;
             
@@ -740,6 +804,27 @@
             
             const impNames = data.gameData.impostors.map(id => data.players[id] ? data.players[id].name : 'Nieznany').join(', ');
             document.getElementById('results-impostors').innerText = impNames;
+
+            const guessEvent = data.gameData.guessEvent;
+            const guessMsg = document.getElementById('results-guess-event');
+            if (guessEvent) {
+                const guesserName = data.players[guessEvent.playerId].name;
+                const correct = guessEvent.isCorrect;
+                guessMsg.innerHTML = `
+                    <div class="p-4 rounded-xl border-2 shadow-lg ${correct ? 'bg-red-950/50 border-red-500' : 'bg-green-950/50 border-green-500'}">
+                        <p class="text-xs uppercase text-slate-300 font-bold mb-1">Inpostor odgaduje hasło!</p>
+                        <p class="text-xl font-black mb-3 ${correct ? 'text-red-500' : 'text-green-500'}">
+                            ${guesserName} strzela: "${guessEvent.guess}"
+                        </p>
+                        <div class="inline-block px-4 py-2 rounded bg-slate-900 border ${correct ? 'border-red-500 text-red-400' : 'border-green-500 text-green-400'} font-black uppercase tracking-wider text-sm shadow-md">
+                            ${correct ? 'INPOSTOR WYGRYWA! 🎉' : 'BŁĘDNE HASŁO! GRUPA WYGRYWA! 🎉'}
+                        </div>
+                    </div>
+                `;
+                guessMsg.classList.remove('hidden');
+            } else {
+                guessMsg.classList.add('hidden');
+            }
 
             const sumList = document.getElementById('vote-summary-list');
             sumList.innerHTML = '';
