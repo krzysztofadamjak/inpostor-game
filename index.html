@@ -52,6 +52,75 @@
             display: inline-block;
             margin-right: 4px;
         }
+
+        /* --- NOWE: MOTYWY I OKRĄGŁY STÓŁ GŁOSOWANIA --- */
+        body { transition: background-color 1s ease; }
+        body.theme-default { background-color: #0f172a; }
+        body.theme-18plus { background-color: #4c0519; } /* Neonowa/Głęboka czerwień */
+        body.theme-sporty { background-color: #064e3b; } /* Sportowa zieleń */
+        body.theme-moto { background-color: #27272a; } /* Ciemny asfalt/grafit */
+        body.theme-miejsca { background-color: #082f49; } /* Oceaniczny błękit */
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.5); /* Bardziej przezroczyste by widzieć motywy */
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        #voting-table-container {
+            position: relative;
+            width: 100%;
+            max-width: 320px;
+            aspect-ratio: 1 / 1;
+            margin: 0 auto;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.25);
+            border: 2px dashed rgba(255, 255, 255, 0.1);
+        }
+        
+        .player-node {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            width: 65px;
+            height: 65px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            background: #1e293b;
+            border: 2px solid #334155;
+            transition: transform 0.2s, border-color 0.2s;
+            cursor: pointer;
+            z-index: 10;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        
+        .player-node:active { transform: translate(-50%, -50%) scale(0.95); }
+        .player-node.selected { border-color: #eab308; background: rgba(234, 179, 8, 0.2); }
+        .player-node.is-me { border-style: dashed; }
+        
+        .vote-particle {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: #eab308;
+            box-shadow: 0 0 10px #eab308;
+            z-index: 20;
+            pointer-events: none;
+            transition: all 0.5s ease-in-out;
+        }
+        
+        .voter-dots-container {
+            position: absolute;
+            bottom: -10px;
+            display: flex;
+            gap: 2px;
+            flex-wrap: wrap;
+            justify-content: center;
+            width: 100%;
+        }
     </style>
 </head>
 <body class="antialiased">
@@ -203,11 +272,12 @@
 
         <!-- Voting Section -->
         <div class="flex-grow flex flex-col glass-panel p-4 rounded-2xl mb-6 shadow-lg border border-slate-700">
-            <h3 class="text-center text-white font-bold mb-1 uppercase tracking-wider text-sm">Głosowanie</h3>
+            <h3 class="text-center text-white font-bold mb-1 uppercase tracking-wider text-sm">Stół Głosowania</h3>
             <p class="text-center text-slate-400 text-xs mb-4">Wskaż kto jest Inpostorem. Możesz zmienić głos.</p>
             
-            <div id="voting-list" class="flex-grow overflow-y-auto space-y-2 pr-2">
-                <!-- Voting buttons -->
+            <!-- NOWY INTERFEJS OKRĄGŁEGO STOŁU -->
+            <div id="voting-table-container" class="my-4">
+                <!-- Bąbelki graczy będą tu generowane dynamicznie -->
             </div>
         </div>
 
@@ -340,6 +410,7 @@
         let isHost = false;
         let localRoomState = null;
         let qrCodeObj = null;
+        let previousVotes = {}; // Śledzenie głosów dla latających animacji
 
         // UI Helpers
         function showScreen(id) {
@@ -363,6 +434,16 @@
 
         function getRoomRef(rId) {
             return doc(db, 'rooms', rId);
+        }
+
+        // Zmiana motywu kolorystycznego
+        function applyTheme(category) {
+            document.body.className = "antialiased transition-colors duration-1000";
+            if (category === "18+") document.body.classList.add("theme-18plus");
+            else if (category === "Sporty") document.body.classList.add("theme-sporty");
+            else if (category === "Motoryzacja") document.body.classList.add("theme-moto");
+            else if (category === "Miejsca") document.body.classList.add("theme-miejsca");
+            else document.body.classList.add("theme-default");
         }
 
         // Autentykacja
@@ -589,6 +670,7 @@
 
                 // Sync lobby UI
                 if (data.status === 'lobby') {
+                    applyTheme('default'); // Zresetuj motyw w lobby
                     renderLobby(data);
                     if (document.getElementById('screen-lobby').classList.contains('active') === false) {
                         showScreen('screen-lobby');
@@ -723,6 +805,7 @@
                 status: 'playing',
                 usedWords: usedWords,
                 gameData: {
+                    category: cat, // Zapisujemy by pobrać do motywu
                     secretWord: secretWord,
                     roles: roles,
                     order: order,
@@ -760,43 +843,98 @@
                 orderList.innerHTML += `<span class="bg-slate-800 border border-slate-600 rounded-full px-3 py-1 text-sm font-bold text-slate-300 shadow-sm">${idx + 1}. ${pName}</span>`;
             });
 
-            // Voting
-            const vList = document.getElementById('voting-list');
-            vList.innerHTML = '';
+            // Aktywacja motywu wizualnego na bazie wylosowanej kategorii
+            applyTheme(data.gameData.category || "Losowe");
+
+            // Okrągły stół głosowania
+            const vTable = document.getElementById('voting-table-container');
             const pIds = Object.keys(data.players);
             
-            // Collect votes to show dots
-            const voteCounts = {}; // who is receiving votes
-            const votes = data.gameData.votes || {};
-            for (let vId in votes) {
-                const targets = Array.isArray(votes[vId]) ? votes[vId] : (votes[vId] ? [votes[vId]] : []);
+            // Budujemy stół na nowo tylko jeśli zmieniła się liczba graczy
+            if (vTable.children.length === 0 || vTable.dataset.count != pIds.length) {
+                vTable.innerHTML = '';
+                vTable.dataset.count = pIds.length;
+                
+                pIds.forEach((pId) => {
+                    const node = document.createElement('div');
+                    node.id = `player-node-${pId}`;
+                    node.className = `player-node ${pId === userId ? 'is-me' : ''}`;
+                    node.onclick = () => { if (pId !== userId) castVote(pId); };
+                    
+                    const nameSpan = document.createElement('span');
+                    nameSpan.className = 'text-xs font-bold text-white truncate w-full text-center px-1';
+                    nameSpan.innerText = data.players[pId].name.substring(0, 7);
+                    
+                    const dotsContainer = document.createElement('div');
+                    dotsContainer.id = `dots-container-${pId}`;
+                    dotsContainer.className = 'voter-dots-container';
+                    
+                    node.appendChild(nameSpan);
+                    node.appendChild(dotsContainer);
+                    vTable.appendChild(node);
+                });
+                
+                // Opóźnione pozycjonowanie na okręgu
+                setTimeout(() => {
+                    const radius = 38; // 38% odległości od centrum
+                    pIds.forEach((pId, i) => {
+                        const angle = (i / pIds.length) * 2 * Math.PI - Math.PI / 2; // Zaczynamy od góry (godz. 12)
+                        const x = 50 + radius * Math.cos(angle);
+                        const y = 50 + radius * Math.sin(angle);
+                        const node = document.getElementById(`player-node-${pId}`);
+                        if(node) {
+                            node.style.left = `${x}%`;
+                            node.style.top = `${y}%`;
+                        }
+                    });
+                }, 10);
+            }
+            
+            // Zbieranie informacji o głosach
+            const currentVotes = data.gameData.votes || {};
+            const voteCounts = {}; 
+            
+            for (let vId in currentVotes) {
+                const targets = Array.isArray(currentVotes[vId]) ? currentVotes[vId] : (currentVotes[vId] ? [currentVotes[vId]] : []);
                 targets.forEach(target => {
                     if (!voteCounts[target]) voteCounts[target] = [];
                     voteCounts[target].push(vId);
                 });
             }
-
+            
+            // Aktualizacja stylów bąbelków i kropek u dołu
             pIds.forEach(pId => {
-                if (pId === userId) return; // Can't vote for self
+                const node = document.getElementById(`player-node-${pId}`);
+                if (!node) return;
                 
-                const pName = data.players[pId].name;
-                const amIVotingForThis = Array.isArray(votes[userId]) ? votes[userId].includes(pId) : (votes[userId] === pId);
+                const amIVotingForThis = Array.isArray(currentVotes[userId]) ? currentVotes[userId].includes(pId) : (currentVotes[userId] === pId);
+                if (amIVotingForThis) node.classList.add('selected');
+                else node.classList.remove('selected');
                 
-                // create dots
-                let dotsHtml = '';
-                if (voteCounts[pId]) {
-                    voteCounts[pId].forEach(() => {
-                        dotsHtml += '<span class="voter-dot"></span>';
-                    });
+                const dotsContainer = document.getElementById(`dots-container-${pId}`);
+                if (dotsContainer) {
+                    dotsContainer.innerHTML = '';
+                    if (voteCounts[pId]) {
+                        voteCounts[pId].forEach(() => {
+                            dotsContainer.innerHTML += '<span class="voter-dot" style="margin: 0 1px;"></span>';
+                        });
+                    }
                 }
-
-                vList.innerHTML += `
-                    <button onclick="castVote('${pId}')" class="vote-btn w-full text-left bg-slate-800 hover:bg-slate-700 rounded-lg p-3 flex flex-col justify-center border border-transparent ${amIVotingForThis ? 'selected' : ''}">
-                        <div class="font-bold text-white text-lg">${pName}</div>
-                        <div class="h-3 mt-1">${dotsHtml}</div>
-                    </button>
-                `;
             });
+            
+            // Wykrywanie i wyzwalanie animacji dla NOWYCH głosów
+            for (let vId in currentVotes) {
+                const currentTargets = Array.isArray(currentVotes[vId]) ? currentVotes[vId] : (currentVotes[vId] ? [currentVotes[vId]] : []);
+                const prevTargets = Array.isArray(previousVotes[vId]) ? previousVotes[vId] : (previousVotes[vId] ? [previousVotes[vId]] : []);
+                
+                const newTargets = currentTargets.filter(t => !prevTargets.includes(t));
+                newTargets.forEach(tId => {
+                    animateVote(vId, tId);
+                });
+            }
+            
+            // Zapisz stan głosów na później
+            previousVotes = JSON.parse(JSON.stringify(currentVotes));
 
             // Host controls
             if (isHost) {
@@ -833,6 +971,34 @@
                 revealedView.classList.remove('hidden');
             }
         };
+
+        // Tworzy i animuje przelatującą kropkę głosu (Partikla)
+        function animateVote(fromId, toId) {
+            const vTable = document.getElementById('voting-table-container');
+            const fromEl = document.getElementById(`player-node-${fromId}`);
+            const toEl = document.getElementById(`player-node-${toId}`);
+            if (!vTable || !fromEl || !toEl) return;
+            
+            const particle = document.createElement('div');
+            particle.className = 'vote-particle';
+            vTable.appendChild(particle);
+            
+            // Start w środku głosującego
+            particle.style.left = fromEl.style.left;
+            particle.style.top = fromEl.style.top;
+            
+            // Wymuszenie reflow dla przeglądarki, by złapała początkową pozycję CSS
+            particle.getBoundingClientRect();
+            
+            // Cel: środek wytypowanego gracza
+            particle.style.left = toEl.style.left;
+            particle.style.top = toEl.style.top;
+            
+            // Usunięcie elementu po zakończeniu animacji (0.5s z CSS)
+            setTimeout(() => {
+                particle.remove();
+            }, 500);
+        }
 
         window.submitImpostorGuess = async () => {
             if (!currentRoomId || !localRoomState || localRoomState.status !== 'playing') return;
