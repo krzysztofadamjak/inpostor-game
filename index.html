@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>INPOSTOR by JAKUBOWSKI - Multiplayer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; /* slate-900 */
+            color: #f8fafc; /* slate-50 */
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        .screen {
+            display: none;
+            animation: fadeIn 0.3s ease-out;
+        }
+        
+        .screen.active {
+            display: flex;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .role-text-hidden {
+            filter: blur(12px);
+            user-select: none;
+            transition: filter 0.3s, opacity 0.3s;
+            opacity: 0.5;
+        }
+        
+        .role-text-visible {
+            filter: blur(0px);
+            transition: filter 0.3s, opacity 0.3s;
+            opacity: 1;
+        }
+
+        /* Custom scrollbar */
+        .custom-scroll::-webkit-scrollbar { width: 4px; }
+        .custom-scroll::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.05); }
+        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 4px; }
+        
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+<body class="min-h-screen w-full flex items-center justify-center p-4">
+
+    <!-- Main App Container -->
+    <div class="bg-slate-800 w-full max-w-md rounded-3xl shadow-2xl overflow-hidden flex flex-col h-[95vh] max-h-[850px] border border-slate-700 relative">
+        
+        <!-- Header -->
+        <div class="bg-slate-900 text-center py-4 border-b border-yellow-500/30 shrink-0 shadow-md z-10">
+            <h1 class="text-2xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-amber-500">INPOSTOR</h1>
+            <p class="text-xs font-semibold text-slate-400 tracking-widest">by JAKUBOWSKI</p>
+        </div>
+
+        <!-- Global Message Banner -->
+        <div id="msg-banner" class="hidden absolute top-16 left-0 right-0 z-50 text-white text-center py-3 px-4 font-bold shadow-lg transform transition-transform text-sm">
+            Wiadomość
+        </div>
+
+        <!-- Loading Overlay -->
+        <div id="loading-overlay" class="absolute inset-0 z-50 bg-slate-900/90 flex flex-col items-center justify-center hidden">
+            <div class="w-12 h-12 border-4 border-yellow-500 border-t-transparent rounded-full animate-spin mb-4"></div>
+            <p class="text-yellow-500 font-bold tracking-widest uppercase animate-pulse">Ładowanie...</p>
+        </div>
+
+        <!-- Scrollable Content Area -->
+        <div class="flex-1 overflow-y-auto custom-scroll p-5 flex flex-col relative z-0">
+
+            <!-- SCREEN: HOME -->
+            <div id="screen-home" class="screen active flex-col h-full justify-center">
+                <div class="text-center mb-8">
+                    <h2 class="text-2xl font-black text-slate-200 mb-2">Witaj w grze!</h2>
+                    <p class="text-slate-400 text-sm">Graj ze znajomymi na własnych telefonach.</p>
+                </div>
+                
+                <div class="glass-panel p-6 rounded-2xl mb-6 shadow-lg">
+                    <label class="block font-bold text-slate-300 mb-2 uppercase tracking-wider text-sm">Twoje imię:</label>
+                    <input type="text" id="player-name-input" placeholder="Wpisz swoje imię..." class="w-full bg-slate-900 text-white font-bold rounded-xl px-4 py-4 outline-none focus:ring-2 focus:ring-yellow-500 border border-slate-600 mb-4 text-center text-lg" autocomplete="off">
+                </div>
+
+                <div class="space-y-4">
+                    <button onclick="uiCreateRoom()" class="w-full bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-400 hover:to-amber-400 text-slate-900 font-black text-lg py-4 rounded-xl transition shadow-lg shadow-yellow-900/30 active:scale-95 uppercase tracking-wide">
+                        Załóż nowy pokój
+                    </button>
+                    
+                    <div class="relative flex items-center py-2">
+                        <div class="flex-grow border-t border-slate-600"></div>
+                        <span class="flex-shrink-0 mx-4 text-slate-500 font-bold uppercase text-xs">LUB</span>
+                        <div class="flex-grow border-t border-slate-600"></div>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <input type="text" id="room-code-input" placeholder="KOD" class="w-1/2 bg-slate-700 text-yellow-400 font-black text-center rounded-xl px-4 py-4 outline-none focus:ring-2 focus:ring-yellow-500 uppercase tracking-widest text-lg" autocomplete="off" maxlength="5">
+                        <button onclick="uiJoinRoom()" class="w-1/2 bg-slate-600 hover:bg-slate-500 text-white font-bold py-4 px-2 rounded-xl transition active:scale-95 shadow-md uppercase">Dołącz</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SCREEN: LOBBY -->
+            <div id="screen-lobby" class="screen flex-col h-full">
+                <div class="text-center mb-4">
+                    <p class="text-xs text-slate-400 uppercase font-bold tracking-widest mb-1">Kod pokoju</p>
+                    <div class="bg-slate-900 border border-yellow-500/50 inline-block px-8 py-2 rounded-2xl shadow-lg cursor-pointer active:scale-95 transition" onclick="copyRoomLink()">
+                        <h2 id="lobby-room-code" class="text-4xl font-black text-yellow-400 tracking-[0.2em] uppercase">ABCD</h2>
+                        <p class="text-[10px] text-slate-500 mt-1 uppercase">Kliknij by skopiować link</p>
+                    </div>
+                </div>
+
+                <!-- QR Code (Host only mostly, but visible to all) -->
+                <div class="flex justify-center mb-4">
+                    <div class="bg-white p-2 rounded-xl shadow-lg shadow-black/50">
+                        <img id="qr-code-img" src="https://placehold.co/120x120/white/white" alt="QR Code" class="w-24 h-24 object-contain">
+                    </div>
+                </div>
+
+                <div class="flex-1 overflow-y-auto custom-scroll glass-panel rounded-2xl p-4 mb-4 min-h-[120px]">
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="text-xs text-slate-300 font-bold uppercase tracking-wider">Gracze w pokoju</h3>
+                        <span id="lobby-player-count" class="bg-yellow-500 text-slate-900 text-xs font-black px-2 py-1 rounded-md">0</span>
+                    </div>
+                    <ul id="lobby-player-list" class="space-y-2">
+                        <!-- Players injected here -->
+                    </ul>
+                </div>
+                
+                <!-- Host Settings -->
+                <div id="host-settings" class="glass-panel p-4 rounded-2xl mb-4 hidden">
+                    <h3 class="text-xs text-yellow-500 font-bold uppercase tracking-wider mb-3 text-center">Ustawienia (Tylko Host)</h3>
+                    
+                    <div class="mb-3">
+                        <label class="block text-slate-300 mb-1 text-xs uppercase font-semibold">Kategoria:</label>
+                        <select id="setting-category" onchange="updateRoomSettings()" class="w-full bg-slate-900 text-white rounded-lg px-3 py-2 outline-none border border-slate-600 text-sm font-semibold">
+                            <option value="Losowe">🎲 Losowe</option>
+                            <option value="Motoryzacja">🚗 Motoryzacja</option>
+                            <option value="Miejsca">🌍 Miejsca</option>
+                            <option value="Sporty">⚽ Sporty</option>
+                            <option value="18+">🔞 18+</option>
+                        </select>
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <label class="text-slate-300 text-xs uppercase font-semibold">Liczba Inpostorów:</label>
+                        <div class="flex items-center bg-slate-900 rounded-lg border border-slate-600">
+                            <button onclick="changeLobbyImpostorCount(-1)" class="px-3 py-1 hover:bg-slate-700 text-yellow-500 font-bold">-</button>
+                            <span id="setting-impostors" class="w-6 text-center font-bold text-white text-sm">1</span>
+                            <button onclick="changeLobbyImpostorCount(1)" class="px-3 py-1 hover:bg-slate-700 text-yellow-500 font-bold">+</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Guest Waiting Message -->
+                <div id="guest-waiting" class="text-center p-4 text-slate-400 text-sm font-semibold hidden animate-pulse mb-2">
+                    Oczekiwanie na start przez Hosta...
+                </div>
+
+                <!-- Host Action -->
+                <button id="btn-start-game" onclick="startGame()" class="hidden w-full bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-400 hover:to-amber-400 text-slate-900 font-black text-lg py-4 rounded-xl transition shadow-lg shadow-yellow-900/30 active:scale-95 uppercase tracking-wide mt-auto">
+                    Rozpocznij Grę
+                </button>
+            </div>
+
+            <!-- SCREEN: REVEAL -->
+            <div id="screen-reveal" class="screen flex-col h-full justify-center text-center relative">
+                <div class="text-center mb-6">
+                    <p class="text-slate-400 text-sm uppercase font-bold tracking-widest">Kategoria</p>
+                    <h2 id="reveal-category" class="text-2xl font-black text-yellow-400">---</h2>
+                </div>
+
+                <div class="glass-panel rounded-2xl p-8 mb-8 relative overflow-hidden shadow-2xl border border-yellow-500/30 min-h-[200px] flex flex-col items-center justify-center">
+                    <p class="text-sm text-slate-300 mb-4 font-bold uppercase tracking-wider relative z-20">Twoja rola / hasło:</p>
+                    
+                    <div id="reveal-role-display" class="role-text-hidden flex flex-col items-center justify-center break-words relative z-20">
+                        <span id="reveal-word" class="text-3xl font-black text-white uppercase tracking-wider mb-2">...</span>
+                        <span id="reveal-desc" class="text-sm font-semibold text-slate-300 hidden">Jesteś INPOSTOREM. Udawaj, że wiesz o co chodzi!</span>
+                    </div>
+
+                    <button id="btn-reveal-role" onmousedown="showRole()" onmouseup="hideRole()" onmouseleave="hideRole()" ontouchstart="showRole()" ontouchend="hideRole()" class="absolute inset-0 w-full h-full bg-slate-900 flex flex-col items-center justify-center transition-opacity duration-300 z-30 cursor-pointer">
+                        <svg class="w-10 h-10 text-yellow-500 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                        <span class="text-yellow-500 font-bold uppercase tracking-widest text-sm">Dotknij i przytrzymaj</span>
+                        <span class="text-slate-400 text-xs mt-1">aby sprawdzić kim jesteś</span>
+                    </button>
+                </div>
+                
+                <p class="text-slate-400 text-sm mb-6 px-4">Zapamiętaj słowo. Nikomu go nie pokazuj!</p>
+
+                <!-- Host Action: Move to voting -->
+                <button id="btn-to-voting" onclick="startVoting()" class="hidden w-full bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-400 text-slate-900 font-black text-lg py-4 rounded-xl transition shadow-lg active:scale-95 uppercase tracking-wide">
+                    Rozpocznij Dyskusję
+                </button>
+                
+                <div id="guest-waiting-vote" class="text-center p-4 text-slate-400 text-sm font-semibold hidden animate-pulse">
+                    Czekaj, aż Host rozpocznie dyskusję...
+                </div>
+            </div>
+
+            <!-- SCREEN: VOTE & DISCUSSION -->
+            <div id="screen-vote" class="screen flex-col h-full">
+                <div class="text-center mb-4 shrink-0">
+                    <h2 class="text-2xl font-black text-yellow-400 uppercase tracking-widest">Dyskusja</h2>
+                    <p class="text-slate-300 text-sm">Mówcie podpowiedzi. Potem zagłosuj na Inpostora!</p>
+                </div>
+
+                <div class="flex-1 overflow-y-auto custom-scroll glass-panel rounded-2xl p-4 mb-4">
+                    <h3 class="text-xs text-slate-400 font-bold uppercase tracking-wider mb-3 text-center">Wybierz gracza:</h3>
+                    <ul id="vote-player-list" class="space-y-3">
+                        <!-- Vote buttons injected here -->
+                    </ul>
+                </div>
+
+                <div class="glass-panel p-4 rounded-2xl mb-4 text-center shrink-0">
+                    <p class="text-xs text-slate-400 uppercase tracking-wider font-bold mb-1">Twój wybór:</p>
+                    <p id="current-vote-display" class="text-lg font-black text-white">Brak głosu</p>
+                </div>
+
+                <!-- Host Action -->
+                <button id="btn-end-voting" onclick="endGame()" class="hidden w-full bg-red-600 hover:bg-red-500 text-white font-black text-lg py-4 rounded-xl transition shadow-lg active:scale-95 uppercase tracking-wide shrink-0">
+                    Zakończ Głosowanie
+                </button>
+                <div id="guest-waiting-results" class="text-center p-2 text-slate-400 text-sm font-semibold hidden animate-pulse shrink-0">
+                    Czekaj, aż Host zakończy głosowanie...
+                </div>
+            </div>
+
+            <!-- SCREEN: RESULTS -->
+            <div id="screen-results" class="screen flex-col h-full overflow-y-auto custom-scroll">
+                <div class="text-center mb-6">
+                    <h2 class="text-3xl font-black text-white uppercase tracking-widest mb-1">Koniec Gry</h2>
+                    <p id="results-winner" class="text-lg font-bold text-yellow-400">...</p>
+                </div>
+
+                <div class="glass-panel p-6 rounded-2xl mb-6 text-center border-t-4 border-yellow-500 shadow-xl">
+                    <p class="text-xs text-slate-400 uppercase tracking-wider font-bold mb-1">Hasło brzmiało:</p>
+                    <p id="results-word" class="text-3xl font-black text-white uppercase tracking-wider">...</p>
+                </div>
+
+                <div class="glass-panel p-4 rounded-2xl mb-6">
+                    <h3 class="text-sm text-red-400 font-black uppercase tracking-wider mb-3 text-center">Prawdziwi Inpostorzy:</h3>
+                    <ul id="results-impostors-list" class="space-y-2 mb-4 text-center">
+                        <!-- Impostors injected here -->
+                    </ul>
+                    
+                    <div class="border-t border-slate-600 my-4"></div>
+                    
+                    <h3 class="text-xs text-slate-400 font-bold uppercase tracking-wider mb-3 text-center">Kto na kogo głosował:</h3>
+                    <ul id="results-votes-list" class="space-y-2 text-sm text-slate-300">
+                        <!-- Votes injected here -->
+                    </ul>
+                </div>
+
+                <!-- Host Action -->
+                <button id="btn-play-again" onclick="playAgain()" class="hidden w-full bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-400 text-slate-900 font-black text-lg py-4 rounded-xl transition shadow-lg active:scale-95 uppercase tracking-wide mt-auto">
+                    Zagraj Ponownie (Ten sam pokój)
+                </button>
+                <div id="guest-waiting-restart" class="text-center p-4 text-slate-400 text-sm font-semibold hidden animate-pulse">
+                    Oczekiwanie na decyzję Hosta...
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- FIREBASE AND GAME LOGIC -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ==========================================
+        // TWOJA KONFIGURACJA FIREBASE
+        // ==========================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyD-lQLirS6hk8AtcQO7FzAm6gVe5x7IgfA",
+            authDomain: "inpostor-game-eb722.firebaseapp.com",
+            projectId: "inpostor-game-eb722",
+            storageBucket: "inpostor-game-eb722.firebasestorage.app",
+            messagingSenderId: "232551940355",
+            appId: "1:232551940355:web:3628fc27d31a0d711f6936",
+            measurementId: "G-605CYDG6ZQ"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+
+        // ==========================================
+        // SŁOWNIK KATEGORII
+        // ==========================================
+        const CATEGORIES = {
+            "Motoryzacja": ["Silnik", "Kierownica", "Opona", "Skrzynia biegów", "Bagażnik", "Sprzęgło", "Hamulec", "Lusterko", "Wycieraczka", "Chłodnica", "Akumulator", "Amortyzator", "Wydech", "Karoseria", "Zderzak"],
+            "Miejsca": ["Paryż", "Góry", "Plaża", "Szpital", "Szkoła", "Kino", "Restauracja", "Lotnisko", "Las", "Biblioteka", "Muzeum", "Basen", "Teatr", "Cmentarz", "Więzienie"],
+            "Sporty": ["Piłka nożna", "Siatkówka", "Tenis", "Koszykówka", "Pływanie", "Boks", "Skoki narciarskie", "Lekkoatletyka", "Hokej", "Kolarstwo", "Golf", "Szachy", "Bilard", "Kręgle", "Judo"],
+            "18+": ["Kac", "Striptiz", "Wódka", "Kajdanki", "Wibrator", "Prezerwatywa", "BDSM", "Orgazm", "Kamasutra", "Burdel", "Klub go-go", "Wóda", "Cygaro", "Kasyno", "Impreza"]
+        };
+
+        // ==========================================
+        // ZMIENNE GLOBALNE
+        // ==========================================
+        let userId = null;
+        let playerName = "";
+        let currentRoomId = null;
+        let isHost = false;
+        let roomUnsubscribe = null;
+        let localRoomState = null;
+
+        // ==========================================
+        // INICJALIZACJA
+        // ==========================================
+        function showLoading(show) {
+            document.getElementById('loading-overlay').classList.toggle('hidden', !show);
+        }
+
+        function showMessage(msg, isError = false) {
+            const banner = document.getElementById('msg-banner');
+            banner.textContent = msg;
+            banner.className = `absolute top-16 left-0 right-0 z-50 text-white text-center py-3 px-4 font-bold shadow-lg transform transition-transform text-sm ${isError ? 'bg-red-600' : 'bg-emerald-600'} translate-y-0`;
+            banner.classList.remove('hidden');
+            setTimeout(() => {
+                banner.classList.add('hidden');
+            }, 3000);
+        }
+        window.showMessage = showMessage; // expose for UI
+
+        // Autentykacja
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                userId = user.uid;
+                checkUrlForRoom();
+            } else {
+                showLoading(true);
+                signInAnonymously(auth).catch(err => {
+                    showMessage("Błąd połączenia. Odśwież stronę.", true);
+                    showLoading(false);
+                });
+            }
+        });
+
+        function checkUrlForRoom() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const roomCode = urlParams.get('room');
+            if (roomCode && roomCode.length === 5) {
+                document.getElementById('room-code-input').value = roomCode.toUpperCase();
+            }
+            showLoading(false);
+        }
+
+        // ==========================================
+        // LOGIKA BAZY DANYCH
+        // ==========================================
+        
+        // TA FUNKCJA UŻYWA PROSTEJ ŚCIEŻKI ZGODNIE Z TWOIM ŻYCZENIEM
+        function getRoomRef(rId) {
+            return doc(db, 'rooms', rId);
+        }
+
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+            let code = '';
+            for (let i = 0; i < 5; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return code;
+        }
+
+        function setScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        // Eksport funkcji do przestrzeni globalnej dla przycisków HTML
+        window.uiCreateRoom = async () => {
+            const nameInput = document.getElementById('player-name-input').value.trim();
+            if (!nameInput) return showMessage("Podaj swoje imię!", true);
+            if (!userId) return showMessage("Poczekaj na połączenie z serwerem.", true);
+            
+            playerName = nameInput.substring(0, 15);
+            showLoading(true);
+
+            const roomId = generateRoomCode();
+            const roomRef = getRoomRef(roomId);
+
+            try {
+                await setDoc(roomRef, {
+                    host: userId,
+                    state: 'LOBBY', // LOBBY, REVEAL, VOTE, END
+                    settings: {
+                        category: 'Losowe',
+                        impostors: 1
+                    },
+                    players: {
+                        [userId]: { name: playerName, joinedAt: Date.now() }
+                    },
+                    roles: {},
+                    votes: {},
+                    word: ""
+                });
+                
+                currentRoomId = roomId;
+                isHost = true;
+                setupRoomListener();
+                
+                // Update URL for easy sharing (wrapped in try-catch for strict iframe environments)
+                try {
+                    const newUrl = window.location.protocol + "//" + window.location.host + window.location.pathname + '?room=' + roomId;
+                    window.history.replaceState({path:newUrl}, '', newUrl);
+                } catch(e) {}
+                
+            } catch (error) {
+                console.error(error);
+                showMessage("Błąd tworzenia pokoju.", true);
+            }
+            showLoading(false);
+        };
+
+        window.uiJoinRoom = async () => {
+            const nameInput = document.getElementById('player-name-input').value.trim();
+            let codeInput = document.getElementById('room-code-input').value.trim().toUpperCase();
+            
+            if (!nameInput) return showMessage("Podaj swoje imię!", true);
+            if (!codeInput || codeInput.length !== 5) return showMessage("Podaj 5-znakowy kod pokoju!", true);
+            if (!userId) return showMessage("Poczekaj na połączenie z serwerem.", true);
+
+            playerName = nameInput.substring(0, 15);
+            showLoading(true);
+
+            const roomRef = getRoomRef(codeInput);
+            
+            try {
+                const docSnap = await getDoc(roomRef);
+                if (!docSnap.exists()) {
+                    showLoading(false);
+                    return showMessage("Pokój nie istnieje!", true);
+                }
+                
+                const roomData = docSnap.data();
+                if (roomData.state !== 'LOBBY') {
+                    showLoading(false);
+                    return showMessage("Gra już się rozpoczęła!", true);
+                }
+
+                // Add player
+                await updateDoc(roomRef, {
+                    [`players.${userId}`]: { name: playerName, joinedAt: Date.now() }
+                });
+
+                currentRoomId = codeInput;
+                isHost = false;
+                setupRoomListener();
+                
+                 try {
+                    const newUrl = window.location.protocol + "//" + window.location.host + window.location.pathname + '?room=' + codeInput;
+                    window.history.replaceState({path:newUrl}, '', newUrl);
+                } catch(e) {}
+                
+            } catch (error) {
+                console.error(error);
+                showMessage("Błąd dołączania do pokoju.", true);
+            }
+            showLoading(false);
+        };
+
+        window.copyRoomLink = () => {
+            const link = window.location.protocol + "//" + window.location.host + window.location.pathname + '?room=' + currentRoomId;
+            navigator.clipboard.writeText(link).then(() => {
+                showMessage("Skopiowano link do schowka!");
+            }).catch(() => {
+                showMessage("Nie udało się skopiować linku.", true);
+            });
+        };
+
+        // ==========================================
+        // NASŁUCHIWANIE ZMIAN W POKOJU (REALTIME)
+        // ==========================================
+        function setupRoomListener() {
+            if (roomUnsubscribe) roomUnsubscribe();
+            
+            const roomRef = getRoomRef(currentRoomId);
+            
+            roomUnsubscribe = onSnapshot(roomRef, (docSnap) => {
+                if (!docSnap.exists()) {
+                    showMessage("Pokój został zamknięty.", true);
+                    resetToHome();
+                    return;
+                }
+
+                const data = docSnap.data();
+                localRoomState = data;
+                
+                // Ensure host status is accurate in case host reconnected
+                isHost = (data.host === userId);
+
+                // State Machine UI Updates
+                switch(data.state) {
+                    case 'LOBBY':
+                        renderLobby(data);
+                        setScreen('screen-lobby');
+                        break;
+                    case 'REVEAL':
+                        renderReveal(data);
+                        setScreen('screen-reveal');
+                        break;
+                    case 'VOTE':
+                        renderVote(data);
+                        setScreen('screen-vote');
+                        break;
+                    case 'END':
+                        renderResults(data);
+                        setScreen('screen-results');
+                        break;
+                }
+            }, (error) => {
+                console.error("Snapshot error:", error);
+                showMessage("Błąd synchronizacji.", true);
+            });
+        }
+
+        function resetToHome() {
+            if (roomUnsubscribe) roomUnsubscribe();
+            currentRoomId = null;
+            localRoomState = null;
+            setScreen('screen-home');
+            try {
+                const newUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
+                window.history.replaceState({path:newUrl}, '', newUrl);
+            } catch(e) {}
+        }
+
+        // ==========================================
+        // RENDER: LOBBY
+        // ==========================================
+        function renderLobby(data) {
+            document.getElementById('lobby-room-code').textContent = currentRoomId;
+            
+            // Generate QR (using standard API)
+            let qrUrl = window.location.protocol + "//" + window.location.host + window.location.pathname + '?room=' + currentRoomId;
+            document.getElementById('qr-code-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(qrUrl)}`;
+
+            // Render players
+            const players = data.players || {};
+            const playerIds = Object.keys(players).sort((a,b) => players[a].joinedAt - players[b].joinedAt);
+            
+            document.getElementById('lobby-player-count').textContent = playerIds.length;
+            
+            const listEl = document.getElementById('lobby-player-list');
+            listEl.innerHTML = '';
+            
+            playerIds.forEach(pId => {
+                const pName = players[pId].name;
+                const isMe = pId === userId;
+                const isH = pId === data.host;
+                
+                const li = document.createElement('li');
+                li.className = `flex justify-between items-center bg-slate-800 rounded-lg p-3 border-l-4 ${isMe ? 'border-yellow-500 bg-slate-700' : 'border-slate-600'}`;
+                li.innerHTML = `
+                    <span class="font-bold text-white">${pName} ${isMe ? '<span class="text-xs text-yellow-500 ml-1">(Ty)</span>' : ''}</span>
+                    ${isH ? '<span class="text-[10px] uppercase bg-slate-900 text-slate-400 px-2 py-1 rounded font-black tracking-widest">Host</span>' : ''}
+                `;
+                listEl.appendChild(li);
+            });
+
+            // Host controls vs Guest View
+            if (isHost) {
+                document.getElementById('host-settings').classList.remove('hidden');
+                document.getElementById('btn-start-game').classList.remove('hidden');
+                document.getElementById('guest-waiting').classList.add('hidden');
+                
+                // Only update select if not actively focusing to prevent weird loops, but simpler here:
+                document.getElementById('setting-category').value = data.settings.category;
+                document.getElementById('setting-impostors').textContent = data.settings.impostors;
+            } else {
+                document.getElementById('host-settings').classList.add('hidden');
+                document.getElementById('btn-start-game').classList.add('hidden');
+                document.getElementById('guest-waiting').classList.remove('hidden');
+            }
+        }
+
+        window.changeLobbyImpostorCount = async (delta) => {
+            if (!isHost || !localRoomState) return;
+            const playersCount = Object.keys(localRoomState.players || {}).length;
+            let current = localRoomState.settings.impostors;
+            current += delta;
+            
+            // Limit 0 to total players
+            if (current < 0) current = 0;
+            if (current > Math.max(1, playersCount)) current = Math.max(1, playersCount);
+
+            const roomRef = getRoomRef(currentRoomId);
+            await updateDoc(roomRef, { 'settings.impostors': current });
+        };
+
+        window.updateRoomSettings = async () => {
+            if (!isHost) return;
+            const cat = document.getElementById('setting-category').value;
+            const roomRef = getRoomRef(currentRoomId);
+            await updateDoc(roomRef, { 'settings.category': cat });
+        };
+
+        // ==========================================
+        // RENDER: GAME START (HOST)
+        // ==========================================
+        window.startGame = async () => {
+            if (!isHost || !localRoomState) return;
+            const playersIds = Object.keys(localRoomState.players || {});
+            
+            if (playersIds.length < 3) {
+                return showMessage("Minimum 3 graczy!", true);
+            }
+
+            let impCount = localRoomState.settings.impostors;
+            if (impCount >= playersIds.length) {
+                impCount = playersIds.length - 1; // max all minus 1 conceptually, but allow all if they really want
+            }
+
+            // Pick Word
+            let cat = localRoomState.settings.category;
+            if (cat === "Losowe") {
+                const keys = Object.keys(CATEGORIES);
+                cat = keys[Math.floor(Math.random() * keys.length)];
+            }
+            
+            const wordsList = CATEGORIES[cat] || CATEGORIES["Motoryzacja"];
+            const secretWord = wordsList[Math.floor(Math.random() * wordsList.length)];
+
+            // Assign Roles
+            let shuffled = [...playersIds].sort(() => 0.5 - Math.random());
+            let roles = {};
+            
+            for (let i = 0; i < shuffled.length; i++) {
+                if (i < impCount) {
+                    roles[shuffled[i]] = "INPOSTOR";
+                } else {
+                    roles[shuffled[i]] = secretWord;
+                }
+            }
+
+            // Save to DB
+            showLoading(true);
+            const roomRef = getRoomRef(currentRoomId);
+            await updateDoc(roomRef, {
+                state: 'REVEAL',
+                word: secretWord,
+                categoryChosen: cat,
+                roles: roles,
+                votes: {} // reset votes
+            });
+            showLoading(false);
+        };
+
+        // ==========================================
+        // RENDER: REVEAL
+        // ==========================================
+        function renderReveal(data) {
+            document.getElementById('reveal-category').textContent = data.categoryChosen || "---";
+            
+            const myRole = data.roles[userId] || "Obserwator";
+            const isImp = (myRole === "INPOSTOR");
+            
+            document.getElementById('reveal-word').textContent = myRole;
+            
+            const desc = document.getElementById('reveal-desc');
+            if (isImp) {
+                document.getElementById('reveal-word').classList.replace('text-white', 'text-red-500');
+                desc.classList.remove('hidden');
+                desc.textContent = "Jesteś INPOSTOREM. Udawaj, że wiesz o co chodzi!";
+            } else {
+                document.getElementById('reveal-word').classList.replace('text-red-500', 'text-white');
+                desc.classList.remove('hidden');
+                desc.textContent = "Wymyśl podpowiedź do tego hasła.";
+            }
+
+            // UI for Host
+            if (isHost) {
+                document.getElementById('btn-to-voting').classList.remove('hidden');
+                document.getElementById('guest-waiting-vote').classList.add('hidden');
+            } else {
+                document.getElementById('btn-to-voting').classList.add('hidden');
+                document.getElementById('guest-waiting-vote').classList.remove('hidden');
+            }
+            
+            hideRole(); // Ensure hidden initially
+        }
+
+        window.showRole = () => {
+            document.getElementById('reveal-role-display').classList.remove('role-text-hidden');
+            document.getElementById('reveal-role-display').classList.add('role-text-visible');
+            document.getElementById('btn-reveal-role').style.opacity = '0';
+            setTimeout(() => { document.getElementById('btn-reveal-role').style.pointerEvents = 'none'; }, 50);
+        };
+
+        window.hideRole = () => {
+            document.getElementById('reveal-role-display').classList.remove('role-text-visible');
+            document.getElementById('reveal-role-display').classList.add('role-text-hidden');
+            document.getElementById('btn-reveal-role').style.opacity = '1';
+            document.getElementById('btn-reveal-role').style.pointerEvents = 'auto';
+        };
+
+        window.startVoting = async () => {
+            if (!isHost) return;
+            const roomRef = getRoomRef(currentRoomId);
+            await updateDoc(roomRef, { state: 'VOTE' });
+        };
+
+        // ==========================================
+        // RENDER: VOTE
+        // ==========================================
+        function renderVote(data) {
+            const players = data.players || {};
+            const playerIds = Object.keys(players);
+            const myVoteId = data.votes[userId];
+
+            const listEl = document.getElementById('vote-player-list');
+            listEl.innerHTML = '';
+            
+            // Current vote text
+            const voteDisplay = document.getElementById('current-vote-display');
+            if (myVoteId && players[myVoteId]) {
+                voteDisplay.textContent = players[myVoteId].name;
+                voteDisplay.className = "text-xl font-black text-yellow-400";
+            } else {
+                voteDisplay.textContent = "Jeszcze nie zagłosowano";
+                voteDisplay.className = "text-sm font-semibold text-slate-400";
+            }
+
+            playerIds.forEach(pId => {
+                if (pId === userId) return; // Can't vote for yourself (optional, but good for social deduction)
+                
+                const pName = players[pId].name;
+                const isSelected = (pId === myVoteId);
+                
+                const btn = document.createElement('button');
+                btn.className = `w-full text-left px-5 py-4 rounded-xl font-bold transition active:scale-95 border-2 ${isSelected ? 'bg-slate-700 border-yellow-500 text-yellow-500 shadow-md shadow-yellow-900/30' : 'bg-slate-800 border-slate-700 text-white hover:border-slate-500'}`;
+                btn.innerHTML = `<span class="text-lg">${pName}</span>`;
+                btn.onclick = () => castVote(pId);
+                
+                listEl.appendChild(btn);
+            });
+
+            if (isHost) {
+                document.getElementById('btn-end-voting').classList.remove('hidden');
+                document.getElementById('guest-waiting-results').classList.add('hidden');
+            } else {
+                document.getElementById('btn-end-voting').classList.add('hidden');
+                document.getElementById('guest-waiting-results').classList.remove('hidden');
+            }
+        }
+
+        window.castVote = async (targetId) => {
+            if (!userId || !currentRoomId) return;
+            const roomRef = getRoomRef(currentRoomId);
+            await updateDoc(roomRef, { [`votes.${userId}`]: targetId });
+        };
+
+        window.endGame = async () => {
+            if (!isHost) return;
+            const roomRef = getRoomRef(currentRoomId);
+            await updateDoc(roomRef, { state: 'END' });
+        };
+
+        // ==========================================
+        // RENDER: RESULTS
+        // ==========================================
+        function renderResults(data) {
+            const players = data.players || {};
+            const roles = data.roles || {};
+            const votes = data.votes || {};
+            
+            document.getElementById('results-word').textContent = data.word;
+
+            // Find Impostors
+            let impostors = [];
+            for (const [pId, role] of Object.entries(roles)) {
+                if (role === "INPOSTOR") impostors.push(pId);
+            }
+
+            // Tally Votes
+            let voteCount = {};
+            for (const [voter, target] of Object.entries(votes)) {
+                voteCount[target] = (voteCount[target] || 0) + 1;
+            }
+
+            // Find who got most votes
+            let maxVotes = 0;
+            let eliminatedIds = [];
+            for (const [target, count] of Object.entries(voteCount)) {
+                if (count > maxVotes) {
+                    maxVotes = count;
+                    eliminatedIds = [target];
+                } else if (count === maxVotes) {
+                    eliminatedIds.push(target);
+                }
+            }
+
+            // Determine winner (simplified logic: if any impostor caught, group wins, else impostors win)
+            let groupWon = false;
+            eliminatedIds.forEach(id => {
+                if (impostors.includes(id)) groupWon = true;
+            });
+
+            const winnerText = document.getElementById('results-winner');
+            if (impostors.length === 0) {
+                winnerText.textContent = "Zremisowano! (Brak Inpostorów)";
+                winnerText.className = "text-xl font-bold text-slate-300";
+            } else if (groupWon) {
+                winnerText.textContent = "GRUPA WYGRYWA! 🎉";
+                winnerText.className = "text-2xl font-black text-emerald-400";
+            } else {
+                winnerText.textContent = "INPOSTOR WYGRYWA! 😈";
+                winnerText.className = "text-2xl font-black text-red-500";
+            }
+
+            // Display Impostors
+            const impList = document.getElementById('results-impostors-list');
+            impList.innerHTML = '';
+            if (impostors.length === 0) {
+                impList.innerHTML = '<li class="text-slate-400">Brak</li>';
+            } else {
+                impostors.forEach(id => {
+                    const li = document.createElement('li');
+                    li.className = "text-xl font-black text-red-500 uppercase tracking-wide";
+                    li.textContent = players[id] ? players[id].name : "Nieznany";
+                    impList.appendChild(li);
+                });
+            }
+
+            // Display Votes Breakdown
+            const voteList = document.getElementById('results-votes-list');
+            voteList.innerHTML = '';
+            if (Object.keys(votes).length === 0) {
+                 voteList.innerHTML = '<li class="text-slate-500 italic">Nikt nie zagłosował.</li>';
+            } else {
+                for (const [voterId, targetId] of Object.entries(votes)) {
+                    const voterName = players[voterId] ? players[voterId].name : "Ktoś";
+                    const targetName = players[targetId] ? players[targetId].name : "Kogoś";
+                    const li = document.createElement('li');
+                    li.innerHTML = `<span class="font-bold text-white">${voterName}</span> ➔ zagłosował na ➔ <span class="font-bold ${impostors.includes(targetId) ? 'text-red-400' : 'text-yellow-400'}">${targetName}</span>`;
+                    voteList.appendChild(li);
+                }
+            }
+
+            if (isHost) {
+                document.getElementById('btn-play-again').classList.remove('hidden');
+                document.getElementById('guest-waiting-restart').classList.add('hidden');
+            } else {
+                document.getElementById('btn-play-again').classList.add('hidden');
+                document.getElementById('guest-waiting-restart').classList.remove('hidden');
+            }
+        }
+
+        window.playAgain = async () => {
+            if (!isHost) return;
+            const roomRef = getRoomRef(currentRoomId);
+            await updateDoc(roomRef, {
+                state: 'LOBBY',
+                roles: {},
+                votes: {},
+                word: ""
+            });
+        };
+
+    </script>
+</body>
+</html>
