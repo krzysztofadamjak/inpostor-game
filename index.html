@@ -2,473 +2,284 @@
 <html lang="pl">
 <head>
     <meta charset="UTF-8">
+    <!-- Ważne dla apek mobilnych: blokuje zoomowanie i dopasowuje do ekranu -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>INPOSTOR - Gra Słowna</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- QRCode Generator -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap');
-        
+        /* Płynne przejścia kolorów tła (Dynamic Themes) */
         body {
-            font-family: 'Inter', sans-serif;
-            overflow: hidden;
-            background-color: #0f172a;
-            color: #f8fafc;
-            height: 100vh;
-            height: 100dvh;
-            width: 100vw;
-            margin: 0;
-            padding: 0;
+            transition: background-color 1s ease;
         }
 
-        /* --- DYNAMIC ANIMATED BACKGROUND --- */
-        .bg-animated {
-            position: fixed;
-            top: 0; left: 0; width: 100vw; height: 100vh;
-            z-index: -1;
-            background: linear-gradient(45deg, #0f172a, #1e1b4b, #0f172a, #020617);
-            background-size: 400% 400%;
-            animation: gradientBG 15s ease infinite;
-            transition: background 1s ease-in-out;
-        }
-        @keyframes gradientBG {
-            0% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-            100% { background-position: 0% 50%; }
+        /* Ukrywanie scrollbara dla estetyki (działa w Chrome/Safari) */
+        ::-webkit-scrollbar { width: 0px; background: transparent; }
+
+        /* Klasy do efektu szkła */
+        .glass {
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
         }
 
-        /* Themes */
-        body.theme-18plus .bg-animated { background: linear-gradient(45deg, #4c0519, #831843, #4c0519); background-size: 400% 400%; }
-        body.theme-sporty .bg-animated { background: linear-gradient(45deg, #064e3b, #022c22, #064e3b); background-size: 400% 400%; }
-        body.theme-moto .bg-animated { background: linear-gradient(45deg, #27272a, #18181b, #27272a); background-size: 400% 400%; }
-        body.theme-miejsca .bg-animated { background: linear-gradient(45deg, #082f49, #0c4a6e, #082f49); background-size: 400% 400%; }
+        /* Animacja Flip dla karty */
+        .perspective-1000 { perspective: 1000px; }
+        .transform-style-3d { transform-style: preserve-3d; transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1); }
+        .backface-hidden { backface-visibility: hidden; }
+        .rotate-y-180 { transform: rotateY(180deg); }
 
-        /* --- GLASSMORPHISM & MODULES --- */
-        .glass-module {
-            background: rgba(15, 23, 42, 0.65);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-            border-radius: 1.5rem;
+        /* Pulsowanie wybranego gracza przy głosowaniu */
+        .vote-selected {
+            box-shadow: 0 0 15px 5px rgba(234, 179, 8, 0.5);
+            border-color: #eab308 !important;
         }
-
-        .screen {
-            display: none;
-            height: 100%;
-            width: 100%;
-            padding: 20px;
-            padding-bottom: 40px;
-            overflow-y: auto;
-            overflow-x: hidden;
-            opacity: 0;
-            transition: opacity 0.3s ease-out;
-        }
-        .screen.active {
-            display: flex;
-            flex-direction: column;
-            opacity: 1;
-            animation: slideUp 0.4s ease-out forwards;
-        }
-        
-        @keyframes slideUp {
-            from { transform: translateY(20px); opacity: 0; }
-            to { transform: translateY(0); opacity: 1; }
-        }
-
-        /* --- 3D FLIP CARD FOR ROLE REVEAL --- */
-        .scene {
-            width: 100%;
-            height: 180px;
-            perspective: 1000px;
-        }
-        .card {
-            width: 100%;
-            height: 100%;
-            position: relative;
-            transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
-            transform-style: preserve-3d;
-            cursor: pointer;
-        }
-        .card.is-flipped {
-            transform: rotateY(180deg);
-        }
-        .card-face {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            backface-visibility: hidden;
-            -webkit-backface-visibility: hidden;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            border-radius: 1.5rem;
-        }
-        .card-front {
-            background: rgba(30, 41, 59, 0.8);
-            border: 2px dashed rgba(234, 179, 8, 0.5);
-        }
-        .card-back {
-            background: linear-gradient(135deg, #1e293b, #0f172a);
-            border: 1px solid rgba(255,255,255,0.1);
-            transform: rotateY(180deg);
-        }
-
-        /* --- VOTING TABLE --- */
-        #voting-table-container {
-            position: relative;
-            width: 100%;
-            max-width: 320px;
-            aspect-ratio: 1 / 1;
-            margin: 0 auto;
-            border-radius: 50%;
-            background: radial-gradient(circle, rgba(255,255,255,0.03) 0%, rgba(0,0,0,0.3) 100%);
-            border: 2px solid rgba(255, 255, 255, 0.05);
-            box-shadow: inset 0 0 30px rgba(0,0,0,0.5);
-        }
-        .player-node {
-            position: absolute;
-            transform: translate(-50%, -50%);
-            width: 60px;
-            height: 60px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-direction: column;
-            background: #1e293b;
-            border: 2px solid #334155;
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            cursor: pointer;
-            z-index: 10;
-            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.3);
-        }
-        .player-node:active { transform: translate(-50%, -50%) scale(0.9); }
-        .player-node.selected { 
-            border-color: #eab308; 
-            background: rgba(234, 179, 8, 0.2); 
-            box-shadow: 0 0 20px rgba(234, 179, 8, 0.4);
-            transform: translate(-50%, -50%) scale(1.1);
-        }
-        .player-node.is-me { border-style: dashed; border-width: 2px; }
-        
-        .vote-particle {
-            position: absolute;
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
-            background-color: #eab308;
-            box-shadow: 0 0 15px #eab308, 0 0 30px #eab308;
-            z-index: 20;
-            pointer-events: none;
-            transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .voter-dots-container {
-            position: absolute;
-            bottom: -12px;
-            display: flex;
-            gap: 3px;
-            flex-wrap: wrap;
-            justify-content: center;
-            width: 100%;
-        }
-        .voter-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background-color: #eab308;
-            box-shadow: 0 0 5px rgba(234, 179, 8, 0.5);
-        }
-
-        /* Buttons */
-        .btn-primary {
-            background: linear-gradient(135deg, #eab308, #d97706);
-            color: #fff;
-            box-shadow: 0 4px 15px rgba(217, 119, 6, 0.4);
-            transition: all 0.2s;
-        }
-        .btn-primary:hover { box-shadow: 0 6px 20px rgba(217, 119, 6, 0.6); transform: translateY(-2px); }
-        .btn-primary:active { transform: translateY(1px); }
-
-        /* Custom Scrollbar */
-        ::-webkit-scrollbar { width: 6px; }
-        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); border-radius: 10px; }
-        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 10px; }
     </style>
 </head>
-<body class="antialiased text-slate-100 selection:bg-yellow-500 selection:text-slate-900">
+<!-- h-screen i overflow-hidden całkowicie blokują scrollowanie samej strony -->
+<body id="app-body" class="bg-slate-900 text-slate-100 h-screen w-screen overflow-hidden flex flex-col font-sans relative selection:bg-yellow-500 selection:text-slate-900">
 
-    <div class="bg-animated"></div>
-
-    <!-- Global Loading Overlay -->
-    <div id="loading-overlay" class="fixed inset-0 bg-slate-900/90 backdrop-blur-md z-50 flex flex-col items-center justify-center transition-opacity duration-300">
-        <div class="relative w-16 h-16">
-            <div class="absolute inset-0 border-4 border-yellow-500/20 rounded-full"></div>
-            <div class="absolute inset-0 border-4 border-yellow-500 rounded-full border-t-transparent animate-spin"></div>
-        </div>
-        <p id="loading-text" class="mt-4 text-yellow-500 font-bold tracking-widest uppercase text-sm animate-pulse">Łączenie...</p>
+    <!-- EKRAN 0: ŁADOWANIE -->
+    <div id="screen-loading" class="screen absolute inset-0 flex flex-col items-center justify-center bg-slate-900 z-50">
+        <div class="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-yellow-500 mb-4"></div>
+        <p class="font-bold tracking-widest text-slate-400 animate-pulse">ŁĄCZENIE Z SERWEREM...</p>
     </div>
 
-    <!-- Alerts Modal -->
-    <div id="alert-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-        <div class="glass-module p-6 max-w-sm w-full text-center border-red-500/30 border animate-[fadeIn_0.2s_ease-out]">
-            <div id="alert-icon" class="text-4xl mb-3">⚠️</div>
-            <h3 id="alert-title" class="text-lg font-bold text-white mb-2 uppercase tracking-wide">Uwaga</h3>
-            <p id="alert-message" class="text-slate-300 text-sm mb-6">Wiadomość błędu.</p>
-            <button onclick="document.getElementById('alert-modal').classList.replace('flex', 'hidden')" class="btn-primary w-full py-3 rounded-xl font-bold uppercase tracking-wider text-sm">Zrozumiałem</button>
-        </div>
-    </div>
-
-    <!-- ========================================== -->
-    <!-- MODULE 1: LOGIN -->
-    <!-- ========================================== -->
-    <div id="screen-login" class="screen active max-w-md mx-auto items-center justify-center">
-        <div class="text-center mb-10">
-            <div class="inline-block p-4 rounded-3xl bg-white/5 backdrop-blur-md border border-white/10 shadow-2xl mb-4">
-                <h1 class="text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-yellow-600 tracking-tighter">INPOSTOR</h1>
+    <!-- EKRAN 1: LOGOWANIE -->
+    <div id="screen-login" class="screen hidden absolute inset-0 flex flex-col bg-slate-900 z-40">
+        <div class="flex-1 overflow-y-auto p-6 flex flex-col items-center justify-center">
+            <div class="text-center mb-10">
+                <h1 class="text-5xl font-black text-yellow-500 tracking-tighter mb-1">INPOSTOR</h1>
+                <p class="text-slate-400 text-sm tracking-widest font-bold">by JAKUBOWSKI</p>
             </div>
-            <p class="text-xs text-slate-400 uppercase tracking-[0.3em] font-semibold">by JAKUBOWSKI</p>
-        </div>
-
-        <div class="glass-module p-8 w-full">
-            <h2 class="text-2xl font-bold text-center mb-1">Dołącz do gry</h2>
-            <p class="text-slate-400 text-xs text-center mb-8 uppercase tracking-wide">Multiplayer na własnych ekranach</p>
-
-            <div class="space-y-5">
-                <div>
-                    <label class="block text-slate-300 mb-2 text-xs uppercase font-bold tracking-wider ml-1">Twoje Imię</label>
-                    <input type="text" id="player-name" maxlength="12" class="w-full bg-slate-900/50 text-white rounded-xl px-4 py-4 outline-none border border-slate-700 focus:border-yellow-500 transition-all text-center text-lg font-bold placeholder-slate-600 shadow-inner" placeholder="Wpisz imię...">
-                </div>
-
-                <button onclick="createRoom()" class="btn-primary w-full rounded-xl px-4 py-4 font-black uppercase tracking-widest text-sm">
-                    Załóż Nowy Pokój
-                </button>
-
-                <div class="flex items-center my-4 opacity-50">
-                    <div class="flex-grow border-t border-slate-600"></div>
-                    <span class="px-4 text-xs font-bold uppercase tracking-widest">Lub dołącz</span>
-                    <div class="flex-grow border-t border-slate-600"></div>
-                </div>
-
-                <div class="flex gap-3">
-                    <input type="text" id="room-code-input" maxlength="5" class="w-1/2 bg-slate-900/50 text-white rounded-xl px-4 py-4 outline-none border border-slate-700 focus:border-yellow-500 transition-all text-center text-xl font-black uppercase placeholder-slate-600 shadow-inner tracking-widest" placeholder="KOD">
-                    <button onclick="joinRoomBtn()" class="w-1/2 bg-slate-700 hover:bg-slate-600 text-white font-bold rounded-xl px-4 py-4 uppercase tracking-wider text-sm transition-colors border border-slate-600">
-                        Wejdź
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ========================================== -->
-    <!-- MODULE 2: LOBBY -->
-    <!-- ========================================== -->
-    <div id="screen-lobby" class="screen max-w-md mx-auto relative pt-8">
-        <button onclick="leaveRoom()" class="absolute top-6 left-4 text-slate-400 text-xs font-bold uppercase tracking-wider hover:text-white flex items-center bg-slate-800/50 px-3 py-2 rounded-lg border border-slate-700 backdrop-blur-sm">
-            <span class="mr-2">←</span> Wyjdź
-        </button>
-        
-        <div class="text-center mb-8 mt-12">
-            <p class="text-slate-400 text-xs uppercase font-bold tracking-[0.2em] mb-2">Kod dostępu</p>
-            <div class="inline-block relative">
-                <div class="absolute inset-0 bg-yellow-500 blur-xl opacity-20 rounded-full"></div>
-                <h2 id="display-room-code" class="relative text-5xl font-black text-yellow-500 tracking-[0.2em] bg-slate-900/80 backdrop-blur-md px-8 py-3 rounded-2xl border border-yellow-500/30 shadow-2xl">XXXXX</h2>
-            </div>
-        </div>
-
-        <div id="qr-container" class="flex justify-center mb-6 hidden">
-            <div class="bg-white p-3 rounded-2xl shadow-[0_0_30px_rgba(255,255,255,0.1)]">
-                <div id="qrcode"></div>
-            </div>
-        </div>
-
-        <div class="glass-module p-5 flex-grow flex flex-col mb-6 shadow-2xl">
-            <div class="flex justify-between items-end mb-4 border-b border-slate-700 pb-3">
-                <h3 class="text-lg font-bold text-white tracking-wide">Gracze w pokoju</h3>
-                <span class="text-xs font-black bg-yellow-500 text-slate-900 px-3 py-1 rounded-full"><span id="player-count">0</span> osób</span>
-            </div>
-
-            <div id="players-list" class="flex-grow overflow-y-auto space-y-3 max-h-[40vh] pr-2 pb-2">
-                <!-- Players dynamically injected here -->
-            </div>
-
-            <div id="host-controls" class="mt-6 hidden">
-                <div id="host-settings" class="bg-slate-900/50 p-4 rounded-xl mb-4 border border-slate-700">
-                    <h3 class="text-[10px] text-yellow-500 font-bold uppercase tracking-widest mb-3 flex items-center"><span class="w-2 h-2 rounded-full bg-yellow-500 mr-2 animate-pulse"></span>Panel Hosta</h3>
+            
+            <div class="w-full max-w-sm bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-2xl">
+                <h2 class="text-xl font-bold text-white mb-4 text-center">Witaj w grze!</h2>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 mb-1 uppercase tracking-wide">Twoje imię:</label>
+                        <input type="text" id="player-name" placeholder="np. Krzysztof" class="w-full bg-slate-900 border border-slate-600 rounded-xl p-4 text-white text-center font-bold text-lg outline-none focus:border-yellow-500 transition-colors">
+                    </div>
                     
-                    <div class="space-y-3">
-                        <div>
-                            <label class="block text-slate-400 mb-1 text-[10px] uppercase font-bold tracking-wider">Wybierz Kategorię</label>
-                            <select id="setting-category" onchange="updateRoomSettings()" class="w-full bg-slate-800 text-white rounded-lg px-3 py-3 outline-none border border-slate-600 text-sm font-semibold appearance-none">
-                                <option value="Losowe">🎲 Ładowanie bazy...</option>
-                            </select>
-                        </div>
-
-                        <div class="flex items-center justify-between bg-slate-800 p-3 rounded-lg border border-slate-600">
-                            <label class="block text-slate-300 text-xs uppercase font-bold">Liczba Inpostorów</label>
-                            <select id="setting-impostors" onchange="updateRoomSettings()" class="bg-slate-900 text-yellow-500 rounded px-3 py-1 outline-none border border-slate-700 text-lg font-black w-16 text-center appearance-none">
-                                <option value="1">1</option>
-                                <option value="2">2</option>
-                                <option value="3">3</option>
-                                <option value="4">4</option>
-                            </select>
-                        </div>
+                    <button id="btn-create-room" class="w-full bg-yellow-500 hover:bg-yellow-400 text-slate-900 font-black py-4 rounded-xl transition-all active:scale-95 text-lg">
+                        ZAŁÓŻ NOWY POKÓJ
+                    </button>
+                    
+                    <div class="relative flex py-2 items-center">
+                        <div class="flex-grow border-t border-slate-700"></div>
+                        <span class="flex-shrink-0 mx-4 text-slate-500 text-xs font-bold uppercase">lub dołącz</span>
+                        <div class="flex-grow border-t border-slate-700"></div>
+                    </div>
+                    
+                    <div class="flex gap-2">
+                        <input type="text" id="room-code" placeholder="KOD" maxlength="5" class="w-1/2 bg-slate-900 border border-slate-600 rounded-xl p-4 text-white text-center font-black text-xl uppercase outline-none focus:border-blue-500 transition-colors">
+                        <button id="btn-join-room" class="w-1/2 bg-slate-700 hover:bg-slate-600 text-white font-bold py-4 rounded-xl transition-all active:scale-95">
+                            DOŁĄCZ
+                        </button>
                     </div>
                 </div>
+            </div>
+            <p id="login-error" class="text-red-500 font-bold mt-4 text-center h-6"></p>
+        </div>
+    </div>
 
-                <button onclick="startGame()" id="start-game-btn" class="btn-primary w-full rounded-xl px-4 py-4 font-black uppercase tracking-widest text-sm opacity-50 cursor-not-allowed">
-                    Rozpocznij Grę
+    <!-- EKRAN 2: LOBBY (POCZEKALNIA) -->
+    <div id="screen-lobby" class="screen hidden absolute inset-0 flex flex-col bg-slate-900 z-30">
+        <!-- Nagłówek (nie przewija się) -->
+        <div class="p-6 pb-4 border-b border-slate-800 shrink-0 bg-slate-900">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-2xl font-black">Poczekalnia</h2>
+                <div class="bg-yellow-500 text-slate-900 px-4 py-1 rounded-full font-black text-xl tracking-widest shadow-[0_0_15px_rgba(234,179,8,0.4)]" id="display-room-code">
+                    ----
+                </div>
+            </div>
+            <!-- Kod QR dla Hosta -->
+            <div id="qr-container" class="hidden flex flex-col items-center bg-slate-800 p-4 rounded-2xl mb-2">
+                <p class="text-xs text-slate-400 font-bold mb-2 uppercase">Skanuj, aby dołączyć</p>
+                <div id="qrcode" class="bg-white p-2 rounded-lg"></div>
+            </div>
+        </div>
+
+        <!-- Scrollowana zawartość -->
+        <div class="flex-1 overflow-y-auto p-6 pb-32">
+            <!-- Lista Graczy -->
+            <div class="mb-8">
+                <h3 class="text-sm font-bold text-slate-400 uppercase tracking-wide mb-3 flex justify-between">
+                    <span>Gracze</span>
+                    <span id="player-count">0/10</span>
+                </h3>
+                <ul id="lobby-players-list" class="space-y-2">
+                    <!-- Gracze z JS -->
+                </ul>
+            </div>
+
+            <!-- Ustawienia (Tylko dla Hosta) -->
+            <div id="host-settings" class="hidden space-y-6 bg-slate-800/50 p-5 rounded-2xl border border-slate-700">
+                <h3 class="text-sm font-bold text-yellow-500 uppercase tracking-wide">Ustawienia gry</h3>
+                
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-2 uppercase">Kategoria Haseł:</label>
+                    <select id="category-select" class="w-full bg-slate-900 border border-slate-600 rounded-xl p-3 text-white font-bold outline-none focus:border-yellow-500">
+                        <option value="loading">Ładowanie kategorii...</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-2 uppercase flex justify-between">
+                        <span>Liczba Inpostorów:</span>
+                        <span id="impostor-count-display" class="text-yellow-500 text-lg">1</span>
+                    </label>
+                    <input type="range" id="impostor-count" min="1" max="3" value="1" class="w-full accent-yellow-500">
+                </div>
+            </div>
+            
+            <div id="waiting-msg" class="text-center text-slate-400 font-bold mt-10 animate-pulse">
+                Oczekiwanie na rozpoczęcie gry przez Hosta...
+            </div>
+        </div>
+
+        <!-- Zablokowany dół (Fixed Bottom) -->
+        <div class="absolute bottom-0 left-0 right-0 p-4 glass border-t border-slate-700 shrink-0 z-10 hidden" id="host-actions">
+            <button id="btn-start-game" class="w-full bg-yellow-500 hover:bg-yellow-400 text-slate-900 font-black py-4 rounded-xl transition-all active:scale-95 text-lg shadow-lg">
+                ROZPOCZNIJ GRĘ
+            </button>
+        </div>
+    </div>
+
+    <!-- EKRAN 3: GRA -->
+    <div id="screen-game" class="screen hidden absolute inset-0 flex flex-col z-20">
+        <!-- Tło ekranu gry reagujące na motyw -->
+        <div id="game-bg" class="absolute inset-0 bg-slate-900 transition-colors duration-1000 -z-10"></div>
+        
+        <!-- Nagłówek -->
+        <div class="p-4 border-b border-white/10 shrink-0 glass flex justify-between items-center z-10">
+            <span class="text-xs font-bold uppercase tracking-widest text-white/50" id="game-category-display">Kategoria</span>
+            <span class="text-xs font-bold bg-black/30 px-3 py-1 rounded-full text-white/80" id="game-room-code">KOD</span>
+        </div>
+
+        <!-- Scrollowana zawartość Gry -->
+        <div class="flex-1 overflow-y-auto p-6 flex flex-col items-center pb-40 relative z-10">
+            
+            <!-- Kto zaczyna -->
+            <div id="starter-info" class="bg-black/40 px-6 py-3 rounded-full border border-white/10 mb-8 backdrop-blur-sm">
+                <span class="text-slate-300 text-sm">Zaczyna podpowiedź:</span>
+                <span class="font-black text-white ml-2 text-lg" id="starter-name">...</span>
+            </div>
+
+            <!-- Karta Roli (Tap to Reveal) -->
+            <div class="perspective-1000 w-full max-w-sm h-64 mb-10 cursor-pointer" id="role-card" onclick="flipCard()">
+                <div id="card-inner" class="relative w-full h-full transform-style-3d shadow-2xl rounded-3xl">
+                    <!-- Przód karty (Zakryta) -->
+                    <div class="absolute inset-0 backface-hidden bg-slate-800 rounded-3xl border-2 border-slate-700 flex flex-col items-center justify-center">
+                        <svg class="w-16 h-16 text-slate-500 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                        <p class="font-bold text-slate-400 uppercase tracking-widest">Dotknij, aby odkryć rolę</p>
+                    </div>
+                    <!-- Tył karty (Odkryta) -->
+                    <div class="absolute inset-0 backface-hidden rotate-y-180 bg-slate-100 rounded-3xl border-4 border-white flex flex-col items-center justify-center text-slate-900 p-6 text-center" id="card-back">
+                        <!-- Treść wstrzykiwana przez JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel strzału dla Inpostora -->
+            <div id="impostor-action-panel" class="hidden w-full max-w-sm bg-red-900/40 border border-red-500/50 p-5 rounded-2xl mb-10 backdrop-blur-sm">
+                <h3 class="text-red-400 font-bold text-sm uppercase mb-3 text-center">Strzał Inpostora</h3>
+                <p class="text-xs text-red-200/70 text-center mb-4">Jeśli znasz hasło, wpisz je tu. Wygrywasz natychmiast!</p>
+                <div class="flex gap-2">
+                    <input type="text" id="guess-input" placeholder="Wpisz hasło..." class="flex-1 bg-black/50 border border-red-500/30 rounded-xl p-3 text-white text-center font-bold outline-none focus:border-red-500">
+                    <button id="btn-guess" class="bg-red-600 hover:bg-red-500 text-white font-bold px-4 rounded-xl transition-all">STRZEL</button>
+                </div>
+            </div>
+
+            <!-- Okrągły stół głosowania -->
+            <div class="w-full max-w-md">
+                <h3 class="text-center font-bold text-slate-300 uppercase tracking-widest mb-8 text-sm">Stół Głosowania</h3>
+                
+                <!-- Kontener okręgu -->
+                <div id="voting-ring" class="relative w-full aspect-square max-w-[320px] mx-auto rounded-full border border-white/10 bg-black/20">
+                    <!-- Gracze wstrzykiwani przez JS po okręgu -->
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Zablokowany dół (Fixed Bottom) w Grze -->
+        <div class="absolute bottom-0 left-0 right-0 p-5 glass border-t border-white/10 shrink-0 z-20">
+            <!-- Dla Cywili / Inpostorów -->
+            <button id="btn-submit-vote" class="hidden w-full bg-blue-600 hover:bg-blue-500 text-white font-black py-4 rounded-xl transition-all active:scale-95 text-lg shadow-[0_0_20px_rgba(37,99,235,0.4)]">
+                ZATWIERDŹ GŁOS
+            </button>
+            <p id="vote-status" class="hidden text-center text-slate-300 font-bold py-2">Głos oddany. Czekaj na resztę.</p>
+
+            <!-- Dla Hosta -->
+            <div id="host-game-controls" class="hidden flex flex-col gap-3">
+                <div class="text-center text-sm font-bold uppercase tracking-widest text-slate-300">
+                    Zagłosowało: <span id="votes-count-display" class="text-white text-lg ml-2">0/0</span>
+                </div>
+                <button id="btn-end-round" class="w-full bg-red-600 hover:bg-red-500 text-white font-black py-4 rounded-xl transition-all active:scale-95 text-lg shadow-[0_0_20px_rgba(220,38,38,0.4)]">
+                    ZAKOŃCZ RUNDĘ
                 </button>
             </div>
+        </div>
+    </div>
+
+    <!-- EKRAN 4: WYNIKI -->
+    <div id="screen-results" class="screen hidden absolute inset-0 flex flex-col bg-slate-900 z-50">
+        <div class="flex-1 overflow-y-auto p-6 flex flex-col items-center pb-32">
             
-            <div id="waiting-msg" class="text-center mt-6 p-4 bg-slate-800/50 rounded-xl border border-slate-700 hidden">
-                <div class="w-6 h-6 border-2 border-yellow-500 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
-                <p class="text-slate-400 text-xs font-bold uppercase tracking-wider">Oczekiwanie na start hosta...</p>
-            </div>
-        </div>
-    </div>
+            <h2 class="text-sm font-bold text-slate-400 uppercase tracking-widest mt-10 mb-2">Koniec Rundy</h2>
+            <h1 id="result-title" class="text-5xl font-black mb-10 text-center uppercase tracking-tighter"></h1>
 
-    <!-- ========================================== -->
-    <!-- MODULE 3: SPECTATOR (WAITING) -->
-    <!-- ========================================== -->
-    <div id="screen-spectator" class="screen max-w-md mx-auto items-center justify-center text-center">
-        <div class="glass-module p-8 w-full border-dashed border-2 border-slate-600">
-            <div class="text-6xl mb-6">🍿</div>
-            <h2 class="text-2xl font-black text-white mb-2 uppercase tracking-wide">Runda w toku</h2>
-            <p class="text-slate-400 text-sm mb-6">Dołączyłeś w trakcie trwającej gry. Poczekaj na jej zakończenie, by zagrać w kolejnej rundzie!</p>
-            <div class="w-8 h-8 border-4 border-slate-500 border-t-yellow-500 rounded-full animate-spin mx-auto"></div>
-        </div>
-    </div>
+            <div class="bg-slate-800 p-6 rounded-3xl border border-slate-700 shadow-2xl w-full max-w-sm mb-8 text-center">
+                <p class="text-xs text-slate-400 font-bold uppercase mb-1">Prawdziwe hasło</p>
+                <p id="result-word" class="text-3xl font-black text-white mb-6">...</p>
 
-    <!-- ========================================== -->
-    <!-- MODULE 4: GAME -->
-    <!-- ========================================== -->
-    <div id="screen-game" class="screen max-w-md mx-auto pt-4 flex flex-col">
-        
-        <!-- 3D Role Reveal Card -->
-        <div class="mb-6 perspective-1000">
-            <div class="scene">
-                <div id="role-card" class="card shadow-2xl" onclick="toggleRoleCard()">
-                    <!-- Front (Hidden) -->
-                    <div class="card-face card-front">
-                        <span class="text-4xl mb-2 animate-bounce">👆</span>
-                        <p class="font-black text-yellow-500 uppercase tracking-widest text-sm">Odkryj Rolę</p>
-                        <p class="text-slate-400 text-[10px] mt-1 uppercase tracking-wider">Dotknij, aby podejrzeć</p>
-                    </div>
-                    <!-- Back (Revealed) -->
-                    <div class="card-face card-back p-6 text-center">
-                        <h2 class="text-2xl font-black mb-1 uppercase tracking-widest" id="my-role-title">ROLA</h2>
-                        <p class="text-[10px] text-slate-400 uppercase font-bold tracking-[0.2em] mb-3" id="role-subtitle">Tajne słowo</p>
-                        <div id="secret-word-display" class="text-3xl font-black bg-black/40 py-2 w-full rounded-xl border border-white/10 break-words px-2 shadow-inner">
-                            HASŁO
-                        </div>
-                    </div>
+                <p class="text-xs text-slate-400 font-bold uppercase mb-2">Inpostorzy</p>
+                <div id="result-impostors" class="flex flex-wrap justify-center gap-2">
+                    <!-- Wstrzykiwane przez JS -->
                 </div>
             </div>
-        </div>
 
-        <!-- Speaking Order -->
-        <div class="glass-module p-4 mb-6">
-            <h3 class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mb-3 text-center">Kolejność mówienia</h3>
-            <p class="text-center text-white font-black text-lg mb-3 bg-slate-800/50 py-2 rounded-lg border border-slate-700" id="starting-player-info">Zaczyna: <span class="text-yellow-400">Gracz</span></p>
-            <div id="speaking-order-list" class="flex flex-wrap gap-2 justify-center">
-                <!-- Badges -->
+            <div class="w-full max-w-sm">
+                <h3 class="text-sm font-bold text-slate-400 uppercase tracking-widest mb-4 border-b border-slate-800 pb-2">Punktacja</h3>
+                <ul id="results-scores" class="space-y-3">
+                    <!-- Wstrzykiwane przez JS -->
+                </ul>
+                <p class="text-xs text-slate-500 mt-4 text-center">
+                    * Obywatel punktuje tylko za idealne wskazanie wszystkich Inpostorów bez pomyłki.
+                </p>
             </div>
         </div>
 
-        <!-- Impostor Action -->
-        <div id="impostor-action-container" class="glass-module p-4 mb-6 border-red-500/30 bg-red-950/20 hidden">
-            <div class="flex items-center justify-between mb-2">
-                <h3 class="text-red-500 font-bold uppercase tracking-wider text-xs flex items-center"><span class="text-lg mr-1">🎯</span> Znasz hasło?</h3>
-                <span class="text-[9px] bg-red-500/20 text-red-400 px-2 py-1 rounded uppercase font-bold">Tylko 1 próba</span>
-            </div>
-            <div class="flex gap-2">
-                <input type="text" id="impostor-guess-input" class="w-2/3 bg-black/40 text-white rounded-lg px-3 py-3 outline-none border border-red-900/50 focus:border-red-500 text-center uppercase font-bold placeholder-red-900/50 shadow-inner text-sm" placeholder="Strzelaj hasło...">
-                <button onclick="submitImpostorGuess()" class="w-1/3 bg-red-600 hover:bg-red-500 text-white font-bold rounded-lg px-2 py-3 text-xs uppercase tracking-wider shadow-lg transition-colors border border-red-500">Zgadnij</button>
-            </div>
-        </div>
-
-        <!-- Voting Table -->
-        <div class="flex-grow flex flex-col glass-module p-5 mb-6 relative overflow-hidden">
-            <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-yellow-500/50 to-transparent"></div>
-            
-            <h3 class="text-center text-white font-bold mb-1 uppercase tracking-widest text-sm">Stół Głosowania</h3>
-            <p class="text-center text-slate-400 text-[10px] mb-6 uppercase tracking-wider">Zaznacz podejrzanych. <span class="text-yellow-500">Musisz trafić idealnie!</span></p>
-            
-            <div id="voting-table-container" class="my-2">
-                <!-- Player nodes injected here -->
-            </div>
-        </div>
-
-        <!-- Host Controls (End Game) -->
-        <div id="end-game-container" class="sticky bottom-0 mt-auto hidden pt-4 pb-2 z-20">
-            <div class="absolute inset-0 bg-[#0f172a]/80 backdrop-blur-md -z-10 -mx-5 rounded-t-3xl border-t border-slate-700/50 shadow-[0_-10px_30px_rgba(0,0,0,0.5)]"></div>
-            <div id="vote-progress" class="text-center text-xs font-bold mb-3 uppercase tracking-widest transition-colors"></div>
-            <button onclick="endGame()" class="btn-primary w-full rounded-xl px-4 py-4 font-black uppercase tracking-widest text-sm">
-                Zakończ i Pokaż Wyniki
+        <!-- Zablokowany dół w Wynikach -->
+        <div class="absolute bottom-0 left-0 right-0 p-5 glass border-t border-slate-700 shrink-0 hidden" id="host-result-actions">
+            <button id="btn-next-round" class="w-full bg-yellow-500 hover:bg-yellow-400 text-slate-900 font-black py-4 rounded-xl transition-all active:scale-95 text-lg">
+                WRÓĆ DO LOBBY (KOLEJNA RUNDA)
             </button>
+        </div>
+        <div class="absolute bottom-0 left-0 right-0 p-5 glass border-t border-slate-700 shrink-0 text-center hidden" id="player-result-actions">
+            <p class="font-bold text-slate-300 animate-pulse py-2">Host decyduje o kolejnej rundzie...</p>
         </div>
     </div>
 
-    <!-- ========================================== -->
-    <!-- MODULE 5: RESULTS -->
-    <!-- ========================================== -->
-    <div id="screen-results" class="screen max-w-md mx-auto flex flex-col items-center pt-8">
-        
-        <div class="text-center mb-6">
-            <h2 class="text-sm font-bold text-slate-400 mb-1 uppercase tracking-[0.3em]">Koniec Rundy</h2>
-            <h3 id="results-winner" class="text-3xl font-black uppercase tracking-wider hidden drop-shadow-lg mb-2"></h3>
-        </div>
-        
-        <div class="glass-module p-6 w-full mb-6 text-center relative overflow-hidden flex-shrink-0">
-            <div class="absolute -right-10 -top-10 text-9xl opacity-5">🏆</div>
-            <p class="text-[10px] text-slate-400 uppercase font-bold tracking-[0.2em] mb-2">Prawdziwe hasło</p>
-            <div id="results-secret-word" class="text-3xl font-black text-white bg-black/40 py-3 rounded-xl border border-white/10 mb-5 shadow-inner">
-                HASŁO
-            </div>
-            
-            <p class="text-[10px] text-slate-400 uppercase font-bold tracking-[0.2em] mb-2">Oszuści (Inpostorzy)</p>
-            <div id="results-impostors" class="text-xl font-black text-red-500 bg-red-950/30 py-2 rounded-lg border border-red-900/50">
-                Gracz 1, Gracz 2
-            </div>
-        </div>
-
-        <!-- Impostor Guess Event -->
-        <div id="results-guess-event" class="w-full text-center hidden mb-6 flex-shrink-0"></div>
-
-        <!-- Detailed Votes -->
-        <div class="glass-module p-5 w-full mb-6 flex-shrink-0">
-            <h3 class="text-center text-white font-bold mb-4 uppercase tracking-widest text-xs border-b border-slate-700 pb-2">Kto na kogo głosował</h3>
-            <div id="vote-summary-list" class="space-y-2 text-sm pr-2">
-                <!-- Summary -->
-            </div>
-        </div>
-
-        <!-- Host Replay -->
-        <div id="back-lobby-container" class="sticky bottom-0 mt-auto w-full hidden pt-4 pb-2 z-20">
-            <div class="absolute inset-0 bg-[#0f172a]/80 backdrop-blur-md -z-10 -mx-5 rounded-t-3xl border-t border-slate-700/50 shadow-[0_-10px_30px_rgba(0,0,0,0.5)]"></div>
-            <button onclick="backToLobby()" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-black rounded-xl px-4 py-4 uppercase tracking-widest border border-slate-600 shadow-lg transition-all">
-                Wróć do Poczekalni
-            </button>
-        </div>
-        <div id="results-waiting" class="sticky bottom-0 mt-auto text-slate-400 text-xs font-bold uppercase tracking-widest text-center w-full pt-4 pb-2 z-20">
-            <div class="absolute inset-0 bg-[#0f172a]/80 backdrop-blur-md -z-10 -mx-5 rounded-t-3xl border-t border-slate-700/50 shadow-[0_-10px_30px_rgba(0,0,0,0.5)]"></div>
-            <div class="w-5 h-5 border-2 border-slate-500 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
-            Host decyduje o kolejnej rundzie...
+    <!-- EKRAN 5: OBSERWATOR -->
+    <div id="screen-spectator" class="screen hidden absolute inset-0 flex flex-col bg-slate-900 z-50 items-center justify-center p-6">
+        <svg class="w-20 h-20 text-slate-600 mb-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+        <h2 class="text-2xl font-black text-white mb-2 text-center">Runda w toku</h2>
+        <p class="text-slate-400 text-center mb-8">Dołączyłeś w trakcie trwania gry. Zostaniesz automatycznie przeniesiony do poczekalni, gdy tylko obecna runda się zakończy!</p>
+        <div class="animate-pulse bg-slate-800 px-6 py-3 rounded-full border border-slate-700 font-bold text-slate-300 text-sm">
+            Oczekiwanie...
         </div>
     </div>
 
 
-    <!-- ========================================== -->
-    <!-- LOGIC & FIREBASE INTEGRATION -->
-    <!-- ========================================== -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, doc, setDoc, onSnapshot, updateDoc, getDoc, getDocs, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+        // --- TWOJA KONFIGURACJA FIREBASE ---
         const firebaseConfig = {
           apiKey: "AIzaSyD-lQLirS6hk8AtcQO7FzAm6gVe5x7IgfA",
           authDomain: "inpostor-game-eb722.firebaseapp.com",
@@ -480,747 +291,631 @@
         }; 
 
         const app = initializeApp(firebaseConfig);
-        const db = getFirestore(app);
         const auth = getAuth(app);
+        const db = getFirestore(app);
 
-        // ==========================================
-        // CATEGORIES
-        // ==========================================
-        let CATEGORIES = {};
-        const DEFAULT_CATEGORIES = {
-            "Motoryzacja": ["Silnik", "Kierownica", "Opona", "Skrzynia biegów", "Bagażnik", "Sprzęgło", "Hamulec", "Lusterko", "Wycieraczka", "Chłodnica", "Akumulator", "Amortyzator", "Wydech", "Karoseria", "Zderzak"],
-            "Miejsca": ["Paryż", "Góry", "Plaża", "Szpital", "Szkoła", "Kino", "Restauracja", "Lotnisko", "Las", "Biblioteka", "Muzeum", "Basen", "Teatr", "Cmentarz", "Więzienie"],
-            "Sporty": ["Piłka nożna", "Siatkówka", "Tenis", "Koszykówka", "Pływanie", "Boks", "Skoki narciarskie", "Lekkoatletyka", "Hokej", "Kolarstwo", "Golf", "Szachy", "Bilard", "Kręgle", "Judo"],
-            "18+": ["Kac", "Striptiz", "Wódka", "Kajdanki", "Wibrator", "Prezerwatywa", "BDSM", "Orgazm", "Kamasutra", "Burdel", "Klub go-go", "Wóda", "Cygaro", "Kasyno", "Impreza"]
-        };
-
-        async function loadCategories() {
-            try {
-                const catsSnap = await getDocs(collection(db, 'categories'));
-                if (catsSnap.empty) {
-                    for (const [catName, words] of Object.entries(DEFAULT_CATEGORIES)) {
-                        await setDoc(doc(db, 'categories', catName), { words: words });
-                        CATEGORIES[catName] = words;
-                    }
-                } else {
-                    catsSnap.forEach(docSnap => { CATEGORIES[docSnap.id] = docSnap.data().words; });
-                }
-                updateCategoryDropdown();
-            } catch (error) {
-                CATEGORIES = DEFAULT_CATEGORIES;
-                updateCategoryDropdown();
-            }
-        }
-
-        function updateCategoryDropdown() {
-            const select = document.getElementById('setting-category');
-            select.innerHTML = '<option value="Losowe">🎲 Losowe</option>';
-            const icons = { "Motoryzacja": "🚗", "Miejsca": "🌍", "Sporty": "⚽", "18+": "🔞" };
-            for (const catName of Object.keys(CATEGORIES)) {
-                const icon = icons[catName] || "📌";
-                select.innerHTML += `<option value="${catName}">${icon} ${catName}</option>`;
-            }
-            if (localRoomState && localRoomState.settings) select.value = localRoomState.settings.category;
-        }
-
-        // ==========================================
-        // GLOBAL STATE
-        // ==========================================
-        let userId = null;
+        // Stan gry
+        let currentUser = null;
         let currentRoomId = null;
-        let unsubscribeRoom = null;
+        let currentRoom = null;
         let isHost = false;
-        let isSpectator = false; // Moduł obserwatora
-        let localRoomState = null;
-        let qrCodeObj = null;
-        let previousVotes = {}; 
+        let myVotes = [];
+        let unsubscribeRoom = null;
+        let localCategories = {}; 
 
-        // ==========================================
-        // UI HELPERS
-        // ==========================================
-        function showScreen(id) {
-            document.querySelectorAll('.screen').forEach(s => {
-                s.classList.remove('active');
-            });
-            // Small delay for smooth entry
-            setTimeout(() => {
-                const target = document.getElementById(id);
-                if(target) {
-                    target.classList.add('active');
-                    target.scrollTop = 0; // Wymuszenie resetu przewijania na nowym ekranie
-                }
-            }, 50);
-        }
+        // Motywy dla kategorii
+        const categoryThemes = {
+            "18+": "bg-pink-900",
+            "Sport": "bg-green-900",
+            "Natura": "bg-emerald-900",
+            "Jedzenie": "bg-orange-900",
+            "default": "bg-slate-900"
+        };
 
-        function customAlert(title, message) {
-            document.getElementById('alert-title').innerText = title;
-            document.getElementById('alert-message').innerText = message;
-            document.getElementById('alert-modal').classList.replace('hidden', 'flex');
-        }
+        // DOM Elements
+        const screens = document.querySelectorAll('.screen');
+        const errEl = document.getElementById('login-error');
+        const bgBody = document.getElementById('app-body');
+        const gameBg = document.getElementById('game-bg');
 
-        function showLoading(show, text="Łączenie...") {
-            const overlay = document.getElementById('loading-overlay');
-            document.getElementById('loading-text').innerText = text;
-            if(show) {
-                overlay.classList.remove('hidden');
-                overlay.style.opacity = '1';
-                overlay.style.pointerEvents = 'auto';
-            } else {
-                overlay.style.opacity = '0';
-                overlay.style.pointerEvents = 'none';
-                setTimeout(() => overlay.classList.add('hidden'), 300);
+        // Funkcja nawigacji SPA
+        function showScreen(screenId) {
+            screens.forEach(s => s.classList.add('hidden'));
+            const s = document.getElementById(screenId);
+            s.classList.remove('hidden');
+            
+            // Wymuszenie powrotu na górę scrollowanego obszaru wewnątrz ekranu
+            const scrollableArea = s.querySelector('.overflow-y-auto');
+            if(scrollableArea) {
+                scrollableArea.scrollTop = 0;
             }
         }
 
-        function getRoomRef(rId) { return doc(db, 'rooms', rId); }
-
-        function applyTheme(category) {
-            document.body.className = "antialiased text-slate-100 selection:bg-yellow-500 selection:text-slate-900";
-            if (category === "18+") document.body.classList.add("theme-18plus");
-            else if (category === "Sporty") document.body.classList.add("theme-sporty");
-            else if (category === "Motoryzacja") document.body.classList.add("theme-moto");
-            else if (category === "Miejsca") document.body.classList.add("theme-miejsca");
-            else document.body.classList.add("theme-default");
+        // Sprawdzanie URL dla kodu
+        const urlParams = new URLSearchParams(window.location.search);
+        const joinCode = urlParams.get('r');
+        if (joinCode) {
+            document.getElementById('room-code').value = joinCode;
         }
 
-        // Card Flip
-        window.toggleRoleCard = () => {
-            const card = document.getElementById('role-card');
-            card.classList.toggle('is-flipped');
-        };
-
-        // ==========================================
-        // AUTH & URL
-        // ==========================================
-        onAuthStateChanged(auth, (user) => {
+        // --- Logowanie Anonimowe w tle ---
+        onAuthStateChanged(auth, async (user) => {
             if (user) {
-                userId = user.uid;
-                checkUrlForRoom();
-                loadCategories(); 
+                currentUser = user;
+                await loadCategoriesFromFirebase();
+                showScreen('screen-login');
             } else {
-                showLoading(true, "Autoryzacja...");
-                signInAnonymously(auth).catch(err => {
-                    showLoading(false);
-                    customAlert("Błąd Systemu", "Nie udało się połączyć z usługą. Odśwież stronę.");
+                signInAnonymously(auth).catch(error => {
+                    showError("Błąd serwera. Sprawdź autoryzację Firebase.");
+                    console.error(error);
                 });
             }
         });
 
-        function generateRoomCode() {
-            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-            let result = '';
-            for(let i=0; i<5; i++) result += chars.charAt(Math.floor(Math.random() * chars.length));
-            return result;
-        }
-
-        function checkUrlForRoom() {
-            const urlParams = new URLSearchParams(window.location.search);
-            const r = urlParams.get('r');
-            if (r) document.getElementById('room-code-input').value = r;
-            showLoading(false);
-        }
-
-        // ==========================================
-        // ROOM MANAGEMENT (CREATE/JOIN)
-        // ==========================================
-        window.createRoom = async () => {
-            const name = document.getElementById('player-name').value.trim();
-            if (!name) return customAlert("Uwaga", "Podaj swoje imię, by rozpocząć.");
-            
-            showLoading(true, "Inicjalizacja pokoju...");
-            const rId = generateRoomCode();
-            
-            const roomData = {
-                hostId: userId,
-                status: 'lobby',
-                settings: { category: 'Losowe', impostors: 1 },
-                players: { [userId]: { name: name, joinedAt: Date.now() } },
-                scores: { [userId]: 0 },
-                gameData: {}
-            };
-
+        // --- Pobieranie kategorii z Bazy ---
+        async function loadCategoriesFromFirebase() {
             try {
-                await setDoc(getRoomRef(rId), roomData);
-                joinRoomLogic(rId, name, true);
-            } catch (err) {
-                showLoading(false);
-                customAlert("Błąd", "Nie udało się stworzyć pokoju.");
-            }
-        };
-
-        window.joinRoomBtn = async () => {
-            const name = document.getElementById('player-name').value.trim();
-            const rId = document.getElementById('room-code-input').value.trim().toUpperCase();
-            
-            if (!name) return customAlert("Uwaga", "Podaj swoje imię.");
-            if (!rId || rId.length !== 5) return customAlert("Uwaga", "Kod musi mieć 5 znaków.");
-            
-            showLoading(true, "Łączenie...");
-            
-            try {
-                const roomSnap = await getDoc(getRoomRef(rId));
-                if (!roomSnap.exists()) {
-                    showLoading(false);
-                    return customAlert("Błąd", "Taki pokój nie istnieje.");
-                }
+                const snap = await getDocs(collection(db, 'categories'));
+                const select = document.getElementById('category-select');
+                select.innerHTML = '';
                 
-                const roomData = roomSnap.data();
-                
-                // Jeśli dołączamy w trakcie gry, ustawiamy jako obserwatora na ten moment
-                // Dodajemy gracza do tablicy players, ale on nie ma roli w trwającej grze
-                await updateDoc(getRoomRef(rId), {
-                    [`players.${userId}`]: { name: name, joinedAt: Date.now() }
-                });
-
-                joinRoomLogic(rId, name, roomData.hostId === userId);
-            } catch (err) {
-                showLoading(false);
-                customAlert("Błąd", "Nie udało się połączyć z pokojem.");
-            }
-        };
-
-        function joinRoomLogic(rId, name, iAmHost) {
-            currentRoomId = rId;
-            isHost = iAmHost;
-            showLoading(false);
-
-            try {
-                const newUrl = window.location.protocol + "//" + window.location.host + window.location.pathname + '?r=' + rId;
-                window.history.replaceState({path: newUrl}, '', newUrl);
-            } catch(e) {}
-
-            document.getElementById('display-room-code').innerText = rId;
-            
-            if (isHost) {
-                document.getElementById('host-controls').classList.remove('hidden');
-                document.getElementById('qr-container').classList.remove('hidden');
-                document.getElementById('waiting-msg').classList.add('hidden');
-                if(!qrCodeObj) {
-                    const fallbackUrl = window.location.href.split('?')[0] + '?r=' + rId;
-                    qrCodeObj = new QRCode(document.getElementById("qrcode"), {
-                        text: window.history.state ? window.location.href : fallbackUrl,
-                        width: 140, height: 140, colorDark : "#0f172a", colorLight : "#ffffff"
+                if (snap.empty) {
+                    // Domyślne wpisy jeśli baza jest pusta
+                    await setDoc(doc(db, 'categories', 'Podstawowe'), { words: ["Zamek", "Klucz", "Telefon", "Samochód", "Dom"] });
+                    localCategories['Podstawowe'] = ["Zamek", "Klucz", "Telefon", "Samochód", "Dom"];
+                    select.innerHTML = '<option value="Podstawowe">Podstawowe</option>';
+                } else {
+                    snap.forEach(d => {
+                        const data = d.data();
+                        localCategories[d.id] = data.words || [];
+                        const opt = document.createElement('option');
+                        opt.value = d.id;
+                        opt.textContent = `${d.id} (${localCategories[d.id].length})`;
+                        select.appendChild(opt);
                     });
                 }
-            } else {
-                document.getElementById('host-controls').classList.add('hidden');
-                document.getElementById('qr-container').classList.add('hidden');
-                document.getElementById('waiting-msg').classList.remove('hidden');
+            } catch (err) {
+                console.error("Błąd kategorii:", err);
             }
-
-            subscribeToRoom(rId);
         }
 
-        window.leaveRoom = async () => {
-            if (!currentRoomId) return;
-            if (unsubscribeRoom) unsubscribeRoom();
-            // Nie usuwamy go fizycznie z bazy, by mógł wrócić. Po prostu czyścimy UI.
-            currentRoomId = null;
-            localRoomState = null;
-            isHost = false;
-            isSpectator = false;
+        function getRoomRef(rId) {
+            return doc(db, 'rooms', rId.toUpperCase());
+        }
+        function showError(msg) {
+            errEl.textContent = msg;
+        }
+
+        function generateRoomCode() {
+            return Math.random().toString(36).substring(2, 7).toUpperCase();
+        }
+
+        // --- TWORZENIE POKOJU ---
+        document.getElementById('btn-create-room').addEventListener('click', async () => {
+            const name = document.getElementById('player-name').value.trim();
+            if (!name) return showError("Wpisz swoje imię!");
             
+            const rId = generateRoomCode();
+            const roomRef = getRoomRef(rId);
+
             try {
-                const newUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
-                window.history.replaceState({path: newUrl}, '', newUrl);
-            } catch(e){}
+                await setDoc(roomRef, {
+                    host: currentUser.uid,
+                    status: 'lobby', // lobby, playing, finished
+                    players: {
+                        [currentUser.uid]: { name: name, score: 0, role: '', votes: [] }
+                    },
+                    history: [],
+                    category: Object.keys(localCategories)[0] || 'Podstawowe',
+                    impostorCount: 1,
+                    word: '',
+                    firstPlayer: '',
+                    winner: null
+                });
 
-            showScreen('screen-login');
-        }
+                isHost = true;
+                joinRoom(rId, name);
+                
+                // Generowanie QR i URL (bezpieczne w iframie)
+                let joinUrl = window.location.href.split('?')[0] + '?r=' + rId;
+                if(joinUrl.startsWith('blob:')) joinUrl = `https://inpostor.app/?r=${rId}`;
+                
+                document.getElementById('qrcode').innerHTML = "";
+                new QRCode(document.getElementById('qrcode'), {
+                    text: joinUrl,
+                    width: 128,
+                    height: 128,
+                    colorDark : "#000000",
+                    colorLight : "#ffffff",
+                    correctLevel : QRCode.CorrectLevel.L
+                });
+                document.getElementById('qr-container').classList.remove('hidden');
 
-        window.updateRoomSettings = async () => {
-            if (!isHost || !currentRoomId) return;
-            await updateDoc(getRoomRef(currentRoomId), {
-                'settings.category': document.getElementById('setting-category').value,
-                'settings.impostors': parseInt(document.getElementById('setting-impostors').value)
-            });
-        };
+                try { window.history.replaceState(null, '', `?r=${rId}`); } catch(e){}
 
-        window.kickPlayer = async (pId) => {
-            if (!isHost || !currentRoomId) return;
-            if (confirm("Wyrzucić gracza?")) {
-                const players = {...localRoomState.players};
-                delete players[pId];
-                await updateDoc(getRoomRef(currentRoomId), { players: players });
+            } catch (e) {
+                showError("Błąd tworzenia pokoju.");
+                console.error(e);
             }
-        };
+        });
 
-        // ==========================================
-        // REALTIME SYNC (THE CORE)
-        // ==========================================
-        function subscribeToRoom(rId) {
-            if (unsubscribeRoom) unsubscribeRoom();
-            
-            unsubscribeRoom = onSnapshot(getRoomRef(rId), (docSnap) => {
-                if (!docSnap.exists()) {
-                    customAlert("Pokój zamknięty", "Host usunął pokój lub wygasł.");
-                    leaveRoom();
-                    return;
+        // --- DOŁĄCZANIE DO POKOJU ---
+        document.getElementById('btn-join-room').addEventListener('click', async () => {
+            const name = document.getElementById('player-name').value.trim();
+            const rId = document.getElementById('room-code').value.trim().toUpperCase();
+            if (!name || !rId) return showError("Wpisz imię i kod!");
+
+            try {
+                const roomRef = getRoomRef(rId);
+                const snap = await getDoc(roomRef);
+                
+                if (!snap.exists()) {
+                    return showError("Pokój nie istnieje!");
                 }
                 
-                const data = docSnap.data();
-
-                if (data.players && !data.players[userId]) {
-                    customAlert("Wyrzucono", "Zostałeś usunięty przez hosta.");
-                    leaveRoom();
-                    return;
-                }
-
-                localRoomState = data;
-                if (data.hostId === userId) isHost = true;
-
-                // SPECTATOR LOGIC
-                if (data.status !== 'lobby') {
-                    // Check if player has a role in the ongoing/finished game
-                    if (!data.gameData || !data.gameData.roles || !data.gameData.roles[userId]) {
-                        isSpectator = true;
-                    } else {
-                        isSpectator = false;
-                    }
-                } else {
-                    isSpectator = false; // W lobby nikt nie jest obserwatorem
-                }
-
-                // SCREEN ROUTING
-                if (data.status === 'lobby') {
-                    applyTheme('default');
-                    renderLobby(data);
-                    if (!document.getElementById('screen-lobby').classList.contains('active')) showScreen('screen-lobby');
-                } 
-                else if (data.status === 'playing') {
-                    if (isSpectator) {
-                        if (!document.getElementById('screen-spectator').classList.contains('active')) showScreen('screen-spectator');
-                    } else {
-                        if (!document.getElementById('screen-game').classList.contains('active')) {
-                            // Reset card state
-                            document.getElementById('role-card').classList.remove('is-flipped');
-                            document.getElementById('impostor-guess-input').value = '';
-                            showScreen('screen-game');
-                        }
-                        renderGame(data);
-                    }
-                }
-                else if (data.status === 'results') {
-                    if (isSpectator) {
-                        // Może oglądać wyniki mimo że nie grał
-                        renderResults(data);
-                        if (!document.getElementById('screen-results').classList.contains('active')) showScreen('screen-results');
-                    } else {
-                        renderResults(data);
-                        if (!document.getElementById('screen-results').classList.contains('active')) showScreen('screen-results');
-                    }
-                }
-            });
-        }
-
-        // ==========================================
-        // RENDERERS
-        // ==========================================
-        function renderLobby(data) {
-            const players = data.players || {};
-            const pList = document.getElementById('players-list');
-            pList.innerHTML = '';
-            
-            const pIds = Object.keys(players);
-            document.getElementById('player-count').innerText = pIds.length;
-
-            pIds.sort((a,b) => players[a].joinedAt - players[b].joinedAt).forEach(id => {
-                const p = players[id];
-                const isMe = id === userId;
-                const isPHost = id === data.hostId;
-                const score = data.scores ? (data.scores[id] || 0) : 0;
+                // Dołączamy gracza (zachowując punkty jeśli wraca)
+                const data = snap.data();
+                const existingPlayer = data.players[currentUser.uid];
                 
-                let kickBtn = (isHost && !isMe) ? `<button onclick="kickPlayer('${id}')" class="text-red-500 hover:text-red-400 text-[10px] font-black uppercase tracking-wider ml-3 bg-red-950/30 px-2 py-1 rounded border border-red-900/50">Usuń</button>` : '';
+                await updateDoc(roomRef, {
+                    [`players.${currentUser.uid}`]: { 
+                        name: name, 
+                        score: existingPlayer ? existingPlayer.score : 0, 
+                        role: existingPlayer ? existingPlayer.role : '', 
+                        votes: [] 
+                    }
+                });
 
-                pList.innerHTML += `
-                    <div class="bg-slate-800/60 backdrop-blur-sm rounded-xl p-3 flex justify-between items-center border ${isMe ? 'border-yellow-500/50' : 'border-slate-700'} shadow-sm">
-                        <div class="font-bold ${isMe ? 'text-yellow-400' : 'text-slate-200'} flex items-center text-sm">
-                            ${p.name} ${isMe ? '<span class="ml-1 opacity-50">(Ty)</span>' : ''}
-                        </div>
-                        <div class="flex items-center">
-                            <span class="bg-slate-900 text-yellow-500 text-[10px] font-black px-2 py-1 rounded-md border border-slate-700 shadow-inner">${score} PKT</span>
-                            ${isPHost ? '<span class="ml-2 text-[10px] bg-yellow-500 text-slate-900 px-2 py-1 rounded-md font-black uppercase tracking-widest">Host</span>' : ''}
-                            ${kickBtn}
-                        </div>
-                    </div>
-                `;
-            });
+                isHost = (data.host === currentUser.uid);
+                joinRoom(rId, name);
+                
+                try { window.history.replaceState(null, '', `?r=${rId}`); } catch(e){}
+
+            } catch (e) {
+                showError("Błąd dołączania.");
+                console.error(e);
+            }
+        });
+
+        // --- SUBSKRYPCJA POKOJU (GŁÓWNA PĘTLA APLIKACJI) ---
+        function joinRoom(rId, myName) {
+            currentRoomId = rId;
+            document.getElementById('display-room-code').textContent = rId;
+            document.getElementById('game-room-code').textContent = rId;
 
             if (isHost) {
-                const startBtn = document.getElementById('start-game-btn');
-                if (pIds.length >= 3) startBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                else startBtn.classList.add('opacity-50', 'cursor-not-allowed');
-                
-                if (document.activeElement.id !== 'setting-category') document.getElementById('setting-category').value = data.settings.category;
-                if (document.activeElement.id !== 'setting-impostors') document.getElementById('setting-impostors').value = data.settings.impostors;
+                document.getElementById('host-settings').classList.remove('hidden');
+                document.getElementById('host-actions').classList.remove('hidden');
+                document.getElementById('waiting-msg').classList.add('hidden');
+                document.getElementById('host-game-controls').classList.remove('hidden');
+                document.getElementById('host-result-actions').classList.remove('hidden');
+                document.getElementById('player-result-actions').classList.add('hidden');
+            } else {
+                document.getElementById('host-settings').classList.add('hidden');
+                document.getElementById('host-actions').classList.add('hidden');
+                document.getElementById('waiting-msg').classList.remove('hidden');
+                document.getElementById('host-game-controls').classList.add('hidden');
+                document.getElementById('host-result-actions').classList.add('hidden');
+                document.getElementById('player-result-actions').classList.remove('hidden');
             }
+
+            if(unsubscribeRoom) unsubscribeRoom();
+
+            unsubscribeRoom = onSnapshot(getRoomRef(rId), (docSnap) => {
+                if (!docSnap.exists()) {
+                    showScreen('screen-login');
+                    showError("Pokój został zamknięty.");
+                    return;
+                }
+
+                const data = docSnap.data();
+                const wasStatus = currentRoom ? currentRoom.status : null;
+                currentRoom = data;
+
+                // Sprawdzanie wyrzucenia z pokoju
+                if (!currentRoom.players[currentUser.uid]) {
+                    if(unsubscribeRoom) unsubscribeRoom();
+                    showScreen('screen-login');
+                    showError("Zostałeś wyrzucony z pokoju.");
+                    try { window.history.replaceState(null, '', `/`); } catch(e){}
+                    return;
+                }
+
+                // Aktualizacja suwaka Inpostorów
+                const pCount = Object.keys(currentRoom.players).length;
+                document.getElementById('player-count').textContent = `${pCount} graczy`;
+                const impRange = document.getElementById('impostor-count');
+                impRange.max = Math.max(1, pCount - 1);
+                
+                if (isHost && wasStatus !== currentRoom.status) {
+                    // Sync category and impostors from host UI to DB if lobby
+                    if(currentRoom.status === 'lobby') {
+                        updateDoc(getRoomRef(rId), {
+                            category: document.getElementById('category-select').value,
+                            impostorCount: parseInt(impRange.value)
+                        });
+                    }
+                }
+
+                // Renderowanie w zależności od statusu
+                if (currentRoom.status === 'lobby') {
+                    renderLobby();
+                    showScreen('screen-lobby');
+                    bgBody.className = "bg-slate-900 text-slate-100 h-screen w-screen overflow-hidden flex flex-col font-sans transition-colors duration-1000";
+                    
+                    // Reset karty
+                    document.getElementById('card-inner').classList.remove('rotate-y-180');
+
+                } else if (currentRoom.status === 'playing') {
+                    // Jeśli gracz nie ma roli, a gra trwa = dołączył w trakcie = obserwator
+                    if (!currentRoom.players[currentUser.uid].role) {
+                        showScreen('screen-spectator');
+                    } else {
+                        renderGame();
+                        if (wasStatus !== 'playing') {
+                            showScreen('screen-game');
+                            myVotes = [];
+                            document.getElementById('btn-submit-vote').classList.remove('hidden');
+                            document.getElementById('vote-status').classList.add('hidden');
+                            // Dynamiczny motyw
+                            const cat = currentRoom.category;
+                            let themeClass = "bg-slate-900";
+                            for (let key in categoryThemes) {
+                                if(cat.toLowerCase().includes(key.toLowerCase())) {
+                                    themeClass = categoryThemes[key];
+                                }
+                            }
+                            gameBg.className = `absolute inset-0 transition-colors duration-1000 -z-10 ${themeClass}`;
+                        }
+                    }
+                } else if (currentRoom.status === 'finished') {
+                    if (currentRoom.players[currentUser.uid].role) { // Tylko jeśli grał
+                        renderResults();
+                        showScreen('screen-results');
+                        gameBg.className = `absolute inset-0 transition-colors duration-1000 -z-10 bg-slate-900`;
+                    }
+                }
+            });
         }
 
-        window.startGame = async () => {
-            if (!isHost || !localRoomState) return;
-            const playersIds = Object.keys(localRoomState.players || {});
+        // --- RENDER LOBBY ---
+        function renderLobby() {
+            const list = document.getElementById('lobby-players-list');
+            list.innerHTML = '';
             
-            if (playersIds.length < 3) return customAlert("Brak graczy", "Potrzebujesz minimum 3 osób.");
+            Object.entries(currentRoom.players).forEach(([uid, p]) => {
+                const li = document.createElement('li');
+                li.className = "flex justify-between items-center bg-slate-800 p-4 rounded-xl border border-slate-700 shadow-sm";
+                
+                let hostBadge = currentRoom.host === uid ? '<span class="ml-2 text-[10px] bg-yellow-500 text-slate-900 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">Host</span>' : '';
+                let points = `<span class="font-black text-yellow-500 text-lg">${p.score} pkt</span>`;
+                
+                let kickBtn = '';
+                if (isHost && uid !== currentUser.uid) {
+                    kickBtn = `<button onclick="kickPlayer('${uid}')" class="ml-3 text-red-500 hover:text-red-400 p-1"><svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"></path></svg></button>`;
+                }
 
-            let impCount = localRoomState.settings.impostors;
-            if (impCount >= playersIds.length) impCount = playersIds.length - 1;
+                li.innerHTML = `
+                    <div class="flex items-center">
+                        <div class="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center font-bold text-slate-300 mr-3 border border-slate-600 uppercase">
+                            ${p.name.charAt(0)}
+                        </div>
+                        <span class="font-bold text-white text-lg">${p.name}</span>
+                        ${hostBadge}
+                    </div>
+                    <div class="flex items-center">
+                        ${points}
+                        ${kickBtn}
+                    </div>
+                `;
+                list.appendChild(li);
+            });
 
-            let cat = localRoomState.settings.category;
-            if (cat === "Losowe") {
-                const keys = Object.keys(CATEGORIES);
-                cat = keys[Math.floor(Math.random() * keys.length)];
-            }
+            document.getElementById('impostor-count').addEventListener('input', (e) => {
+                document.getElementById('impostor-count-display').textContent = e.target.value;
+            });
+        }
+
+        window.kickPlayer = async function(uid) {
+            if(!isHost) return;
+            const newPlayers = {...currentRoom.players};
+            delete newPlayers[uid];
+            await updateDoc(getRoomRef(currentRoomId), { players: newPlayers });
+        }
+
+        // --- START GRY (HOST) ---
+        document.getElementById('btn-start-game').addEventListener('click', async () => {
+            const pIds = Object.keys(currentRoom.players);
+            if (pIds.length < 3) return alert("Potrzeba min. 3 graczy!");
             
-            const wordsList = CATEGORIES[cat] || Object.values(CATEGORIES)[0] || DEFAULT_CATEGORIES["Motoryzacja"];
-            let usedWords = localRoomState.usedWords || [];
-            let availableWords = wordsList.filter(w => !usedWords.includes(w));
-            if (availableWords.length === 0) { availableWords = wordsList; usedWords = []; }
-
-            const secretWord = availableWords[Math.floor(Math.random() * availableWords.length)];
-            usedWords.push(secretWord);
-
-            let shuffled = [...playersIds].sort(() => 0.5 - Math.random());
-            const roles = {};
-            const impostors = [];
+            const cat = document.getElementById('category-select').value;
+            const impCount = parseInt(document.getElementById('impostor-count').value);
             
-            for (let i = 0; i < impCount; i++) {
-                const impId = shuffled.pop();
-                roles[impId] = 'impostor';
-                impostors.push(impId);
-            }
-            shuffled.forEach(pId => roles[pId] = 'citizen');
-            const order = [...playersIds].sort(() => 0.5 - Math.random());
+            const words = localCategories[cat] || ["Brak"];
+            const availableWords = words.filter(w => !currentRoom.history.includes(w));
+            const pool = availableWords.length > 0 ? availableWords : words;
+            
+            const word = pool[Math.floor(Math.random() * pool.length)];
+            
+            // Losowanie ról
+            const shuffled = [...pIds].sort(() => 0.5 - Math.random());
+            const impostors = shuffled.slice(0, impCount);
+            
+            const newPlayers = {};
+            pIds.forEach(uid => {
+                newPlayers[uid] = {
+                    ...currentRoom.players[uid],
+                    role: impostors.includes(uid) ? 'impostor' : 'citizen',
+                    votes: [] // reset głosów
+                };
+            });
+
+            const firstPlayer = shuffled[Math.floor(Math.random() * shuffled.length)];
 
             await updateDoc(getRoomRef(currentRoomId), {
                 status: 'playing',
-                usedWords: usedWords,
-                gameData: { category: cat, secretWord: secretWord, roles: roles, order: order, impostors: impostors, votes: {} }
+                category: cat,
+                word: word,
+                history: [...currentRoom.history, word],
+                players: newPlayers,
+                firstPlayer: firstPlayer,
+                winner: null,
+                impostorCount: impCount
             });
-        };
+        });
 
-        function renderGame(data) {
-            const myRole = data.gameData.roles[userId];
-            const isImp = myRole === 'impostor';
-            
-            document.getElementById('my-role-title').innerText = isImp ? 'INPOSTOR' : 'OBYWATEL';
-            document.getElementById('my-role-title').className = `text-2xl font-black mb-1 uppercase tracking-widest ${isImp ? 'text-red-500' : 'text-blue-400'}`;
-            
-            document.getElementById('secret-word-display').innerText = isImp ? '???' : data.gameData.secretWord;
-            document.getElementById('secret-word-display').className = `text-3xl font-black bg-black/40 py-2 w-full rounded-xl border break-words px-2 shadow-inner ${isImp ? 'text-red-500 border-red-900/50' : 'text-white border-white/10'}`;
-            document.getElementById('role-subtitle').innerText = isImp ? 'Zgadnij hasło lub blefuj' : 'Twoje tajne hasło to';
-
-            const actionCont = document.getElementById('impostor-action-container');
-            if (isImp) actionCont.classList.remove('hidden');
-            else actionCont.classList.add('hidden');
-
-            const startingPlayerId = data.gameData.order[0];
-            document.getElementById('starting-player-info').innerHTML = `Zaczyna: <span class="text-yellow-400">${data.players[startingPlayerId].name}</span>`;
-
-            const orderList = document.getElementById('speaking-order-list');
-            orderList.innerHTML = '';
-            data.gameData.order.forEach((pId, idx) => {
-                const pName = data.players[pId].name;
-                orderList.innerHTML += `<span class="bg-black/30 border border-slate-600/50 rounded-full px-3 py-1 text-xs font-bold text-slate-300 shadow-sm">${idx + 1}. ${pName}</span>`;
-            });
-
-            applyTheme(data.gameData.category || "Losowe");
-
-            // Build Voting Table
-            const vTable = document.getElementById('voting-table-container');
-            // We only show players who are actually in the game (gameData.roles)
-            const pIds = Object.keys(data.gameData.roles);
-            
-            if (vTable.children.length === 0 || vTable.dataset.count != pIds.length) {
-                vTable.innerHTML = '';
-                vTable.dataset.count = pIds.length;
-                
-                pIds.forEach((pId) => {
-                    const node = document.createElement('div');
-                    node.id = `player-node-${pId}`;
-                    node.className = `player-node ${pId === userId ? 'is-me' : ''}`;
-                    node.onclick = () => { if (pId !== userId) castVote(pId); };
-                    
-                    const nameSpan = document.createElement('span');
-                    nameSpan.className = 'text-[10px] font-bold text-white truncate w-full text-center px-1 mt-1';
-                    nameSpan.innerText = data.players[pId] ? data.players[pId].name.substring(0, 7) : 'Ktoś';
-                    
-                    const dotsContainer = document.createElement('div');
-                    dotsContainer.id = `dots-container-${pId}`;
-                    dotsContainer.className = 'voter-dots-container';
-                    
-                    node.appendChild(nameSpan);
-                    node.appendChild(dotsContainer);
-                    vTable.appendChild(node);
-                });
-                
-                setTimeout(() => {
-                    const radius = 35; // %
-                    pIds.forEach((pId, i) => {
-                        const angle = (i / pIds.length) * 2 * Math.PI - Math.PI / 2;
-                        const x = 50 + radius * Math.cos(angle);
-                        const y = 50 + radius * Math.sin(angle);
-                        const node = document.getElementById(`player-node-${pId}`);
-                        if(node) { node.style.left = `${x}%`; node.style.top = `${y}%`; }
-                    });
-                }, 10);
-            }
-            
-            // Sync Votes
-            const currentVotes = data.gameData.votes || {};
-            const voteCounts = {}; 
-            
-            for (let vId in currentVotes) {
-                const targets = Array.isArray(currentVotes[vId]) ? currentVotes[vId] : (currentVotes[vId] ? [currentVotes[vId]] : []);
-                targets.forEach(target => {
-                    if (!voteCounts[target]) voteCounts[target] = [];
-                    voteCounts[target].push(vId);
-                });
-            }
-            
-            pIds.forEach(pId => {
-                const node = document.getElementById(`player-node-${pId}`);
-                if (!node) return;
-                
-                const myV = currentVotes[userId];
-                const amIVotingForThis = Array.isArray(myV) ? myV.includes(pId) : (myV === pId);
-                
-                if (amIVotingForThis) node.classList.add('selected');
-                else node.classList.remove('selected');
-                
-                const dotsContainer = document.getElementById(`dots-container-${pId}`);
-                if (dotsContainer) {
-                    dotsContainer.innerHTML = '';
-                    if (voteCounts[pId]) voteCounts[pId].forEach(() => dotsContainer.innerHTML += '<span class="voter-dot"></span>');
-                }
-            });
-            
-            // Flying Particles Animation
-            for (let vId in currentVotes) {
-                const currentTargets = Array.isArray(currentVotes[vId]) ? currentVotes[vId] : (currentVotes[vId] ? [currentVotes[vId]] : []);
-                const prevTargets = Array.isArray(previousVotes[vId]) ? previousVotes[vId] : (previousVotes[vId] ? [previousVotes[vId]] : []);
-                
-                const newTargets = currentTargets.filter(t => !prevTargets.includes(t));
-                newTargets.forEach(tId => animateVote(vId, tId));
-            }
-            previousVotes = JSON.parse(JSON.stringify(currentVotes));
-
-            // Host End Game button sync
-            if (isHost) {
-                document.getElementById('end-game-container').classList.remove('hidden');
-                const playersVoted = pIds.filter(id => {
-                    const tv = currentVotes[id];
-                    return Array.isArray(tv) ? tv.length > 0 : !!tv;
-                }).length;
-                
-                const progressEl = document.getElementById('vote-progress');
-                progressEl.innerText = `Zagłosowało: ${playersVoted} / ${pIds.length}`;
-                if (playersVoted >= pIds.length) progressEl.className = "text-center text-xs font-bold mb-3 uppercase tracking-widest text-green-400 animate-pulse";
-                else progressEl.className = "text-center text-xs font-bold mb-3 uppercase tracking-widest text-yellow-500 opacity-80";
-            } else {
-                document.getElementById('end-game-container').classList.add('hidden');
-            }
+        // --- KARTA ROLI (FLIP) ---
+        window.flipCard = function() {
+            document.getElementById('card-inner').classList.toggle('rotate-y-180');
         }
 
-        function animateVote(fromId, toId) {
-            const vTable = document.getElementById('voting-table-container');
-            const fromEl = document.getElementById(`player-node-${fromId}`);
-            const toEl = document.getElementById(`player-node-${toId}`);
-            if (!vTable || !fromEl || !toEl) return;
+        // --- RENDER GRY ---
+        function renderGame() {
+            document.getElementById('game-category-display').textContent = currentRoom.category;
             
-            const particle = document.createElement('div');
-            particle.className = 'vote-particle';
-            vTable.appendChild(particle);
+            const me = currentRoom.players[currentUser.uid];
+            const isImp = me.role === 'impostor';
             
-            particle.style.left = fromEl.style.left;
-            particle.style.top = fromEl.style.top;
-            particle.getBoundingClientRect(); // force reflow
-            particle.style.left = toEl.style.left;
-            particle.style.top = toEl.style.top;
-            
-            setTimeout(() => particle.remove(), 600);
-        }
-
-        window.submitImpostorGuess = async () => {
-            if (!currentRoomId || !localRoomState || localRoomState.status !== 'playing') return;
-            const guess = document.getElementById('impostor-guess-input').value.trim();
-            if(!guess) return customAlert("Puste pole", "Wpisz jakieś słowo!");
-            
-            if(!confirm("Uwaga: Masz tylko JEDNĄ próbę. Pudło = przegrywasz. Strzelasz?")) return;
-
-            const isCorrect = guess.toLowerCase() === localRoomState.gameData.secretWord.toLowerCase();
-            const data = localRoomState;
-            const scores = data.scores || {};
-            const impostors = data.gameData.impostors || [];
-
-            if (isCorrect) {
-                // Impostors guessed correctly -> they get points!
-                impostors.forEach(id => { scores[id] = (scores[id] || 0) + 1; });
-            } else {
-                // Strict scoring doesn't apply here for citizens, group wins automatically by default rule
-                // We'll give all citizens a point for surviving.
-                const roles = data.gameData.roles || {};
-                const citizens = Object.keys(roles).filter(id => roles[id] === 'citizen');
-                citizens.forEach(id => { scores[id] = (scores[id] || 0) + 1; });
-            }
-
-            await updateDoc(getRoomRef(currentRoomId), {
-                status: 'results',
-                scores: scores,
-                'gameData.impostorsWon': isCorrect,
-                'gameData.guessEvent': { playerId: userId, guess: guess, isCorrect: isCorrect }
-            });
-        };
-
-        window.castVote = async (targetId) => {
-            if (!currentRoomId || !localRoomState || localRoomState.status !== 'playing') return;
-            
-            const currentVotes = localRoomState.gameData.votes || {};
-            const myVotes = Array.isArray(currentVotes[userId]) ? currentVotes[userId] : (currentVotes[userId] ? [currentVotes[userId]] : []);
-            
-            let newVotes = [...myVotes];
-            if (newVotes.includes(targetId)) newVotes = newVotes.filter(id => id !== targetId); 
-            else newVotes.push(targetId); 
-            
-            await updateDoc(getRoomRef(currentRoomId), {
-                [`gameData.votes.${userId}`]: newVotes
-            });
-        };
-
-        // ==========================================
-        // STRICT SCORING LOGIC
-        // ==========================================
-        window.endGame = async () => {
-            if (!isHost || !currentRoomId || !localRoomState) return;
-            
-            const data = localRoomState;
-            const scores = data.scores || {};
-            const roles = data.gameData.roles || {};
-            const impostors = data.gameData.impostors || [];
-            const citizens = Object.keys(roles).filter(id => roles[id] === 'citizen');
-            const votes = data.gameData.votes || {};
-            
-            // 1. Group outcome (Did impostors survive the most voted?)
-            const tallies = {};
-            Object.keys(roles).forEach(pId => tallies[pId] = 0);
-            for (let vId in votes) {
-                const targets = Array.isArray(votes[vId]) ? votes[vId] : (votes[vId] ? [votes[vId]] : []);
-                targets.forEach(tId => { if (tallies[tId] !== undefined) tallies[tId]++; });
-            }
-            
-            let maxVotes = 0;
-            for (let pId in tallies) if (tallies[pId] > maxVotes) maxVotes = tallies[pId];
-            const mostVoted = Object.keys(tallies).filter(pId => tallies[pId] === maxVotes && maxVotes > 0);
-            
-            const caughtImpostor = mostVoted.some(pId => impostors.includes(pId));
-            const impostorsWon = !caughtImpostor; 
-            
-            if (impostorsWon) {
-                // Impostors get a point if they win the round globally
-                impostors.forEach(id => { scores[id] = (scores[id] || 0) + 1; });
-            }
-
-            // 2. Strict Individual Scoring for Citizens
-            // Musisz wytypować dokładnie zbiór impostorów
-            citizens.forEach(cId => {
-                const cVotes = votes[cId] || [];
-                const votedArray = Array.isArray(cVotes) ? cVotes : [cVotes];
-                
-                // Sprawdzamy czy zbiory są identyczne
-                const isExactMatch = votedArray.length === impostors.length && 
-                                     votedArray.every(id => impostors.includes(id));
-                
-                if (isExactMatch) {
-                    scores[cId] = (scores[cId] || 0) + 1;
-                }
-            });
-
-            await updateDoc(getRoomRef(currentRoomId), {
-                status: 'results',
-                scores: scores,
-                'gameData.impostorsWon': impostorsWon
-            });
-        };
-
-        function renderResults(data) {
-            document.getElementById('results-secret-word').innerText = data.gameData.secretWord;
-            
-            const impNames = data.gameData.impostors.map(id => data.players[id] ? data.players[id].name : 'Ktoś').join(', ');
-            document.getElementById('results-impostors').innerText = impNames;
-
-            const winnerEl = document.getElementById('results-winner');
-            if (data.gameData.impostorsWon !== undefined) {
-                 winnerEl.innerHTML = data.gameData.impostorsWon ? "Triumf<br><span class='text-red-500'>Inpostorów</span>" : "Zwycięstwo<br><span class='text-blue-400'>Obywateli</span>";
-                 winnerEl.classList.remove('hidden');
-            }
-
-            const guessEvent = data.gameData.guessEvent;
-            const guessMsg = document.getElementById('results-guess-event');
-            if (guessEvent) {
-                const guesserName = data.players[guessEvent.playerId].name;
-                const correct = guessEvent.isCorrect;
-                guessMsg.innerHTML = `
-                    <div class="p-4 rounded-xl border shadow-2xl ${correct ? 'bg-red-950/80 border-red-500' : 'bg-green-950/80 border-green-500'}">
-                        <p class="text-[10px] uppercase text-slate-300 font-bold tracking-widest mb-1">Strzał Oszusta</p>
-                        <p class="text-lg font-black mb-3 ${correct ? 'text-red-400' : 'text-green-400'}">
-                            ${guesserName}: "${guessEvent.guess}"
-                        </p>
-                        <div class="inline-block px-3 py-1 rounded bg-black/40 border ${correct ? 'border-red-500 text-red-500' : 'border-green-500 text-green-500'} font-black uppercase tracking-widest text-[10px]">
-                            ${correct ? 'Oszust Trafił! 🎉' : 'Pudło! Obywatele Wygrywają! 🎉'}
-                        </div>
-                    </div>
+            // Render tyłu karty
+            const back = document.getElementById('card-back');
+            if (isImp) {
+                back.className = "absolute inset-0 backface-hidden rotate-y-180 bg-red-900 rounded-3xl border-4 border-red-500 flex flex-col items-center justify-center text-white p-6 text-center";
+                back.innerHTML = `
+                    <p class="text-sm font-bold text-red-300 uppercase tracking-widest mb-2">Twoja rola</p>
+                    <h2 class="text-4xl font-black text-red-100 mb-4">INPOSTOR</h2>
+                    <p class="text-sm text-red-200">Nie znasz hasła. Słuchaj innych i blefuj, aby przetrwać!</p>
                 `;
-                guessMsg.classList.remove('hidden');
+                document.getElementById('impostor-action-panel').classList.remove('hidden');
             } else {
-                guessMsg.classList.add('hidden');
+                back.className = "absolute inset-0 backface-hidden rotate-y-180 bg-blue-100 rounded-3xl border-4 border-blue-400 flex flex-col items-center justify-center text-blue-900 p-6 text-center shadow-[inset_0_0_50px_rgba(59,130,246,0.2)]";
+                back.innerHTML = `
+                    <p class="text-xs font-bold text-blue-500 uppercase tracking-widest mb-1">Tajne Hasło</p>
+                    <h2 class="text-4xl font-black text-blue-900 mb-4 uppercase tracking-tighter">${currentRoom.word}</h2>
+                    <p class="text-sm font-bold text-blue-700 bg-blue-200 px-4 py-2 rounded-full">Jesteś obywatelem. Znajdź oszusta!</p>
+                `;
+                document.getElementById('impostor-action-panel').classList.add('hidden');
             }
 
-            const sumList = document.getElementById('vote-summary-list');
-            sumList.innerHTML = '';
-            const votes = data.gameData.votes || {};
-            // List players from the game context
-            const pIds = Object.keys(data.gameData.roles);
-            
-            pIds.forEach(voterId => {
-                const voterName = data.players[voterId] ? data.players[voterId].name : 'Ktoś';
-                const targets = votes[voterId];
-                
-                let targetNames = '-';
-                if (Array.isArray(targets) && targets.length > 0) {
-                     targetNames = targets.map(tId => data.players[tId] ? data.players[tId].name : 'Ktoś').join(', ');
-                } else if (typeof targets === 'string' && targets) {
-                     targetNames = data.players[targets] ? data.players[targets].name : 'Ktoś';
-                }
+            document.getElementById('starter-name').textContent = currentRoom.players[currentRoom.firstPlayer]?.name || "...";
 
-                // Wizualizacja czy głos był poprawny (strict rule display)
-                const impostors = data.gameData.impostors;
-                const vArr = Array.isArray(targets) ? targets : (targets ? [targets] : []);
-                const isExact = vArr.length === impostors.length && vArr.every(id => impostors.includes(id));
-                const exactBadge = isExact ? `<span class="ml-2 text-[9px] bg-green-500/20 text-green-400 px-1 py-0.5 rounded border border-green-500/50 uppercase">+1 PKT</span>` : '';
+            // Render Okrągłego Stołu
+            renderVotingRing();
 
-                if (targetNames !== '-') {
-                    sumList.innerHTML += `
-                        <div class="bg-black/30 rounded-lg p-2 px-3 flex justify-between items-center border border-white/5">
-                            <span class="text-slate-300 font-bold text-xs">${voterName}</span>
-                            <div class="flex-grow border-b border-dashed border-slate-700/50 mx-2"></div>
-                            <span class="text-white font-bold text-xs text-right">${targetNames}${exactBadge}</span>
-                        </div>
-                    `;
-                }
-            });
-
+            // Status dla Hosta
             if (isHost) {
-                document.getElementById('back-lobby-container').classList.remove('hidden');
-                document.getElementById('results-waiting').classList.add('hidden');
-            } else {
-                document.getElementById('back-lobby-container').classList.add('hidden');
-                document.getElementById('results-waiting').classList.remove('hidden');
+                const total = Object.keys(currentRoom.players).filter(uid => currentRoom.players[uid].role).length; // Grający
+                let voted = 0;
+                Object.values(currentRoom.players).forEach(p => {
+                    if (p.votes && p.votes.length > 0) voted++;
+                });
+                
+                const disp = document.getElementById('votes-count-display');
+                disp.textContent = `${voted}/${total}`;
+                if (voted === total) disp.classList.replace('text-white', 'text-green-400');
+                else disp.classList.replace('text-green-400', 'text-white');
             }
         }
 
-        window.backToLobby = async () => {
-            if (!isHost || !currentRoomId) return;
-            await updateDoc(getRoomRef(currentRoomId), { status: 'lobby', gameData: {} });
-        };
+        // --- OKRĄGŁY STÓŁ ---
+        function renderVotingRing() {
+            const ring = document.getElementById('voting-ring');
+            ring.innerHTML = '';
+            
+            const players = Object.entries(currentRoom.players).filter(([uid, p]) => p.role); // Tylko aktywni
+            
+            players.forEach(([uid, p], index) => {
+                const angle = (index / players.length) * 2 * Math.PI - Math.PI / 2;
+                // Matematyka dla pozycjonowania procentowego względem środka
+                const x = 50 + 42 * Math.cos(angle); 
+                const y = 50 + 42 * Math.sin(angle);
+
+                const isSelected = myVotes.includes(uid);
+                
+                const node = document.createElement('div');
+                node.className = `absolute w-14 h-14 rounded-full flex flex-col items-center justify-center cursor-pointer transition-all border-2 
+                    ${isSelected ? 'bg-yellow-500 border-yellow-300 scale-110 shadow-[0_0_15px_rgba(234,179,8,0.6)] z-10' : 'bg-slate-700 border-slate-500 hover:bg-slate-600'}`;
+                
+                // Wyśrodkowanie na koordynatach
+                node.style.left = `${x}%`;
+                node.style.top = `${y}%`;
+                node.style.transform = `translate(-50%, -50%) ${isSelected ? 'scale(1.1)' : 'scale(1)'}`;
+
+                node.innerHTML = `
+                    <span class="font-black text-lg ${isSelected ? 'text-slate-900' : 'text-white'} leading-none uppercase">${p.name.charAt(0)}</span>
+                `;
+                
+                // Podpis pod bąbelkiem
+                const nameLabel = document.createElement('span');
+                nameLabel.className = `absolute top-[110%] whitespace-nowrap text-[10px] font-bold uppercase tracking-wider ${isSelected ? 'text-yellow-400' : 'text-slate-400'}`;
+                nameLabel.textContent = p.name;
+                node.appendChild(nameLabel);
+
+                node.onclick = () => toggleVote(uid);
+                ring.appendChild(node);
+            });
+        }
+
+        function toggleVote(uid) {
+            // Nie pozwól na zmianę, jeśli już wysłano
+            if(document.getElementById('btn-submit-vote').classList.contains('hidden') && !document.getElementById('vote-status').classList.contains('hidden')) return;
+
+            if (myVotes.includes(uid)) {
+                myVotes = myVotes.filter(id => id !== uid);
+            } else {
+                myVotes.push(uid);
+            }
+            renderVotingRing();
+        }
+
+        // --- AKCJE W GRZE ---
+        document.getElementById('btn-submit-vote').addEventListener('click', async () => {
+            if (myVotes.length === 0) return alert("Wybierz kogoś!");
+            
+            document.getElementById('btn-submit-vote').classList.add('hidden');
+            document.getElementById('vote-status').classList.remove('hidden');
+
+            await updateDoc(getRoomRef(currentRoomId), {
+                [`players.${currentUser.uid}.votes`]: myVotes
+            });
+        });
+
+        // Strzał Inpostora
+        document.getElementById('btn-guess').addEventListener('click', async () => {
+            const guess = document.getElementById('guess-input').value.trim().toLowerCase();
+            if(!guess) return;
+
+            const correct = currentRoom.word.toLowerCase();
+            let winner = 'citizens'; // default
+            
+            // Proste sprawdzanie (można rozbudować o Levenshteina)
+            if (guess === correct || correct.includes(guess)) {
+                winner = 'impostors_guess';
+            } else {
+                winner = 'citizens_guess_fail';
+            }
+
+            // Rozlicz i zakończ
+            await endRound(winner);
+        });
+
+        // Koniec z palca Hosta
+        document.getElementById('btn-end-round').addEventListener('click', async () => {
+            await endRound('vote');
+        });
+
+        // --- ROZLICZANIE RUNDY (LOGIKA) ---
+        async function endRound(forcedWinnerMode) {
+            const players = currentRoom.players;
+            const impostorsIds = Object.keys(players).filter(id => players[id].role === 'impostor');
+            
+            let winner = '';
+            
+            if (forcedWinnerMode === 'impostors_guess') winner = 'impostors';
+            else if (forcedWinnerMode === 'citizens_guess_fail') winner = 'citizens';
+            else {
+                // Rozliczenie Głosowania
+                let voteCounts = {};
+                Object.values(players).forEach(p => {
+                    (p.votes || []).forEach(vid => {
+                        voteCounts[vid] = (voteCounts[vid] || 0) + 1;
+                    });
+                });
+
+                let maxVotes = 0;
+                for (let v in voteCounts) if (voteCounts[v] > maxVotes) maxVotes = voteCounts[v];
+                
+                const mostVoted = Object.keys(voteCounts).filter(id => voteCounts[id] === maxVotes);
+                
+                // Citizens win jeśli wytypowali dokładnie impostorów (zbiorczo)
+                const sortedMostVoted = mostVoted.sort().join(',');
+                const sortedImps = impostorsIds.sort().join(',');
+                
+                if (maxVotes > 0 && sortedMostVoted === sortedImps) {
+                    winner = 'citizens';
+                } else {
+                    winner = 'impostors';
+                }
+            }
+
+            // --- PRZYDZIELANIE PUNKTÓW ZGODNIE Z ZASADAMI ---
+            const updates = {};
+            updates.status = 'finished';
+            updates.winner = winner;
+
+            Object.entries(players).forEach(([uid, p]) => {
+                if (!p.role) return; // Obserwator
+                
+                let addPt = false;
+                if (p.role === 'impostor') {
+                    if (winner === 'impostors') addPt = true;
+                } else {
+                    // Punkt dla obywatela tylko jeśli jego WŁASNE głosy idealnie trafiają w Inpostorów
+                    if (winner === 'citizens') {
+                        const myV = (p.votes || []).sort().join(',');
+                        const imps = impostorsIds.sort().join(',');
+                        if (myV === imps) addPt = true;
+                    }
+                }
+
+                if (addPt) {
+                    updates[`players.${uid}.score`] = p.score + 1;
+                }
+            });
+
+            await updateDoc(getRoomRef(currentRoomId), updates);
+        }
+
+        // --- EKRAN WYNIKÓW ---
+        function renderResults() {
+            const title = document.getElementById('result-title');
+            
+            if (currentRoom.winner === 'citizens') {
+                title.textContent = "Zwycięstwo Obywateli";
+                title.className = "text-4xl md:text-5xl font-black mb-10 text-center uppercase tracking-tighter text-blue-500 drop-shadow-[0_0_15px_rgba(59,130,246,0.5)]";
+            } else {
+                title.textContent = "Zwycięstwo Inpostora";
+                title.className = "text-4xl md:text-5xl font-black mb-10 text-center uppercase tracking-tighter text-red-500 drop-shadow-[0_0_15px_rgba(239,68,68,0.5)]";
+            }
+
+            document.getElementById('result-word').textContent = currentRoom.word;
+
+            const impsDiv = document.getElementById('result-impostors');
+            impsDiv.innerHTML = '';
+            Object.values(currentRoom.players).filter(p => p.role === 'impostor').forEach(p => {
+                impsDiv.innerHTML += `<span class="bg-red-900 border border-red-500 text-red-100 font-bold px-4 py-2 rounded-xl uppercase tracking-wider">${p.name}</span>`;
+            });
+
+            const scoresDiv = document.getElementById('results-scores');
+            scoresDiv.innerHTML = '';
+            
+            // Sortowanie po nowym wyniku
+            const sorted = Object.entries(currentRoom.players)
+                .filter(([uid, p]) => p.role) // tylko ci co grali
+                .sort((a,b) => b[1].score - a[1].score);
+
+            sorted.forEach(([uid, p]) => {
+                let roleIcon = p.role === 'impostor' ? '🔪' : '👤';
+                scoresDiv.innerHTML += `
+                    <li class="flex justify-between items-center bg-slate-800/50 p-3 rounded-xl border border-slate-700">
+                        <div class="flex items-center gap-3">
+                            <span class="text-xl">${roleIcon}</span>
+                            <span class="font-bold text-white">${p.name}</span>
+                        </div>
+                        <span class="font-black text-yellow-500 text-xl">${p.score} <span class="text-xs text-yellow-600">pkt</span></span>
+                    </li>
+                `;
+            });
+        }
+
+        // Kolejna runda (Host)
+        document.getElementById('btn-next-round').addEventListener('click', async () => {
+            await updateDoc(getRoomRef(currentRoomId), {
+                status: 'lobby',
+                winner: null,
+                word: ''
+            });
+        });
+
     </script>
 </body>
 </html>
