@@ -59,13 +59,49 @@
 
         /* Animacja Flip dla karty */
         .perspective-1000 { perspective: 1000px; }
-        .transform-style-3d { transform-style: preserve-3d; transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1); }
+        .transform-style-3d {
+            transform-style: preserve-3d;
+            -webkit-transform-style: preserve-3d;
+            transition: transform 0.55s cubic-bezier(0.4, 0.2, 0.2, 1);
+            -webkit-transition: -webkit-transform 0.55s cubic-bezier(0.4, 0.2, 0.2, 1);
+        }
         .backface-hidden {
             backface-visibility: hidden;
             -webkit-backface-visibility: hidden;
-            transform: translateZ(0);
+            transition: opacity 0.25s ease-in-out, visibility 0.25s ease-in-out;
+            -webkit-transition: opacity 0.25s ease-in-out, visibility 0.25s ease-in-out;
         }
-        .rotate-y-180 { transform: rotateY(180deg); }
+        .rotate-y-180 {
+            transform: rotateY(180deg);
+            -webkit-transform: rotateY(180deg);
+        }
+
+        /* Niezawodne przełączanie widoczności awersu i rewersu na wszystkich przeglądarkach */
+        .role-card-front {
+            opacity: 1;
+            visibility: visible;
+            z-index: 2;
+        }
+        .role-card-back {
+            transform: rotateY(180deg);
+            -webkit-transform: rotateY(180deg);
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            z-index: 1;
+        }
+        .card-revealed .role-card-front {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            z-index: 1;
+        }
+        .card-revealed .role-card-back {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+            z-index: 2;
+        }
 
         /* Animacje dla stołu głosowania */
         .vote-flash {
@@ -246,14 +282,14 @@
             <div class="perspective-1000 w-full max-w-sm h-72 mb-10 cursor-pointer group select-none" id="role-card" onclick="flipCard()">
                 <div id="card-inner" class="relative w-full h-full transform-style-3d shadow-2xl rounded-[2rem] transition-transform duration-700 ease-out group-hover:scale-[1.02]">
                     <!-- Przód karty (Zakryta) -->
-                    <div class="absolute inset-0 backface-hidden rounded-[2rem] border-2 border-white/15 flex flex-col items-center justify-center bg-gradient-to-br from-slate-800 via-slate-900 to-indigo-950 shadow-xl">
+                    <div id="card-front" class="role-card-front absolute inset-0 backface-hidden rounded-[2rem] border-2 border-white/15 flex flex-col items-center justify-center bg-gradient-to-br from-slate-800 via-slate-900 to-indigo-950 shadow-xl">
                         <div class="bg-white/10 p-6 rounded-full mb-6 border border-white/10 shadow-inner">
                             <svg class="w-12 h-12 text-white/60" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
                         </div>
                         <p class="font-bold text-white/60 uppercase tracking-[0.2em] text-xs">Dotknij, aby odkryć</p>
                     </div>
                     <!-- Tył karty (Odkryta) -->
-                    <div class="absolute inset-0 backface-hidden rotate-y-180 rounded-[2rem] border-2 flex flex-col items-center justify-center p-8 text-center overflow-hidden" id="card-back">
+                    <div class="role-card-back absolute inset-0 backface-hidden rounded-[2rem] border-2 flex flex-col items-center justify-center p-8 text-center overflow-hidden" id="card-back">
                         <!-- Treść wstrzykiwana przez JS -->
                     </div>
                 </div>
@@ -710,10 +746,9 @@
 
                 // Renderowanie widoków
                 if (currentRoom.status === 'lobby') {
-                    isCardRevealed = false;
+                    setCardRevealedState(false);
                     renderLobby();
                     showScreen('screen-lobby');
-                    document.getElementById('card-inner').classList.remove('rotate-y-180');
                     syncImpostorPanelVisibility();
 
                 } else if (currentRoom.status === 'playing') {
@@ -721,8 +756,7 @@
                         showScreen('screen-spectator');
                     } else {
                         if (wasStatus !== 'playing') {
-                            isCardRevealed = false;
-                            document.getElementById('card-inner').classList.remove('rotate-y-180');
+                            setCardRevealedState(false);
                             showScreen('screen-game');
                             myVotes = [];
                             document.getElementById('guess-input').value = '';
@@ -743,8 +777,7 @@
                         renderGame();
                     }
                 } else if (currentRoom.status === 'finished') {
-                    isCardRevealed = false;
-                    document.getElementById('card-inner').classList.remove('rotate-y-180');
+                    setCardRevealedState(false);
                     syncImpostorPanelVisibility();
                     if (currentRoom.players[currentUser.uid].role) {
                         renderResults();
@@ -852,6 +885,14 @@
         });
 
         // --- KARTA ROLI (FLIP) ---
+        function setCardRevealedState(revealed) {
+            isCardRevealed = Boolean(revealed);
+            const cardInner = document.getElementById('card-inner');
+            if (!cardInner) return;
+            cardInner.classList.toggle('rotate-y-180', isCardRevealed);
+            cardInner.classList.toggle('card-revealed', isCardRevealed);
+        }
+
         function syncImpostorPanelVisibility() {
             const panel = document.getElementById('impostor-action-panel');
             if (!panel) return;
@@ -869,8 +910,8 @@
         window.flipCard = function() {
             const cardInner = document.getElementById('card-inner');
             if (!cardInner) return;
-            isCardRevealed = !cardInner.classList.contains('rotate-y-180');
-            cardInner.classList.toggle('rotate-y-180', isCardRevealed);
+            const nextState = !isCardRevealed;
+            setCardRevealedState(nextState);
             syncImpostorPanelVisibility();
         }
 
@@ -916,7 +957,7 @@
             // Render tyłu karty
             const back = document.getElementById('card-back');
             if (isImp) {
-                back.className = "absolute inset-0 backface-hidden rotate-y-180 rounded-[2rem] border-2 flex flex-col items-center justify-center p-8 text-center bg-gradient-to-br from-red-900 to-red-950 border-red-500/50 shadow-[inset_0_0_100px_rgba(220,38,38,0.2)]";
+                back.className = "role-card-back absolute inset-0 backface-hidden rounded-[2rem] border-2 flex flex-col items-center justify-center p-8 text-center overflow-hidden bg-gradient-to-br from-red-900 to-red-950 border-red-500/50 shadow-[inset_0_0_100px_rgba(220,38,38,0.2)]";
                 back.innerHTML = `
                     <div class="absolute top-0 w-full h-2 bg-gradient-to-r from-transparent via-red-500 to-transparent"></div>
                     <p class="text-[10px] font-bold text-red-400 uppercase tracking-[0.3em] mb-2">Twoja rola</p>
@@ -943,7 +984,7 @@
                     hintReveal.classList.add('hidden');
                 }
             } else {
-                back.className = "absolute inset-0 backface-hidden rotate-y-180 rounded-[2rem] border-2 flex flex-col items-center justify-center p-8 text-center bg-gradient-to-br from-blue-900 to-blue-950 border-blue-400/50 shadow-[inset_0_0_100px_rgba(59,130,246,0.2)]";
+                back.className = "role-card-back absolute inset-0 backface-hidden rounded-[2rem] border-2 flex flex-col items-center justify-center p-8 text-center overflow-hidden bg-gradient-to-br from-blue-900 to-blue-950 border-blue-400/50 shadow-[inset_0_0_100px_rgba(59,130,246,0.2)]";
                 back.innerHTML = `
                     <div class="absolute top-0 w-full h-2 bg-gradient-to-r from-transparent via-blue-400 to-transparent"></div>
                     <p class="text-[10px] font-bold text-blue-300 uppercase tracking-[0.3em] mb-2">Tajne Hasło</p>
@@ -952,6 +993,7 @@
                 `;
             }
 
+            setCardRevealedState(isCardRevealed);
             syncImpostorPanelVisibility();
 
             document.getElementById('starter-name').textContent = currentRoom.players[currentRoom.firstPlayer]?.name || "...";
