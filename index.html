@@ -60,7 +60,11 @@
         /* Animacja Flip dla karty */
         .perspective-1000 { perspective: 1000px; }
         .transform-style-3d { transform-style: preserve-3d; transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1); }
-        .backface-hidden { backface-visibility: hidden; }
+        .backface-hidden {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            transform: translateZ(0);
+        }
         .rotate-y-180 { transform: rotateY(180deg); }
 
         /* Animacje dla stołu głosowania */
@@ -239,14 +243,14 @@
             </div>
 
             <!-- Karta Roli (Tap to Reveal) -->
-            <div class="perspective-1000 w-full max-w-sm h-72 mb-10 cursor-pointer group" id="role-card" onclick="flipCard()">
+            <div class="perspective-1000 w-full max-w-sm h-72 mb-10 cursor-pointer group select-none" id="role-card" onclick="flipCard()">
                 <div id="card-inner" class="relative w-full h-full transform-style-3d shadow-2xl rounded-[2rem] transition-transform duration-700 ease-out group-hover:scale-[1.02]">
                     <!-- Przód karty (Zakryta) -->
-                    <div class="absolute inset-0 backface-hidden glass-panel rounded-[2rem] border-2 border-white/10 flex flex-col items-center justify-center bg-gradient-to-br from-white/10 to-transparent">
-                        <div class="bg-white/5 p-6 rounded-full mb-6 border border-white/10 shadow-inner">
-                            <svg class="w-12 h-12 text-white/50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                    <div class="absolute inset-0 backface-hidden rounded-[2rem] border-2 border-white/15 flex flex-col items-center justify-center bg-gradient-to-br from-slate-800 via-slate-900 to-indigo-950 shadow-xl">
+                        <div class="bg-white/10 p-6 rounded-full mb-6 border border-white/10 shadow-inner">
+                            <svg class="w-12 h-12 text-white/60" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
                         </div>
-                        <p class="font-bold text-white/50 uppercase tracking-[0.2em] text-xs">Dotknij, aby odkryć</p>
+                        <p class="font-bold text-white/60 uppercase tracking-[0.2em] text-xs">Dotknij, aby odkryć</p>
                     </div>
                     <!-- Tył karty (Odkryta) -->
                     <div class="absolute inset-0 backface-hidden rotate-y-180 rounded-[2rem] border-2 flex flex-col items-center justify-center p-8 text-center overflow-hidden" id="card-back">
@@ -426,6 +430,7 @@
         let currentRoom = null;
         let isHost = false;
         let myVotes = [];
+        let isCardRevealed = false;
         let unsubscribeRoom = null;
         let localCategories = {}; 
         let knownVotesTracker = {}; // Do śledzenia i animacji głosów na żywo
@@ -705,16 +710,19 @@
 
                 // Renderowanie widoków
                 if (currentRoom.status === 'lobby') {
+                    isCardRevealed = false;
                     renderLobby();
                     showScreen('screen-lobby');
                     document.getElementById('card-inner').classList.remove('rotate-y-180');
+                    syncImpostorPanelVisibility();
 
                 } else if (currentRoom.status === 'playing') {
                     if (!currentRoom.players[currentUser.uid].role) {
                         showScreen('screen-spectator');
                     } else {
-                        renderGame();
                         if (wasStatus !== 'playing') {
+                            isCardRevealed = false;
+                            document.getElementById('card-inner').classList.remove('rotate-y-180');
                             showScreen('screen-game');
                             myVotes = [];
                             document.getElementById('guess-input').value = '';
@@ -732,8 +740,12 @@
                             }
                             gameBg.className = `absolute inset-0 transition-colors duration-1000 -z-10 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] ${themeClass}`;
                         }
+                        renderGame();
                     }
                 } else if (currentRoom.status === 'finished') {
+                    isCardRevealed = false;
+                    document.getElementById('card-inner').classList.remove('rotate-y-180');
+                    syncImpostorPanelVisibility();
                     if (currentRoom.players[currentUser.uid].role) {
                         renderResults();
                         showScreen('screen-results');
@@ -840,8 +852,26 @@
         });
 
         // --- KARTA ROLI (FLIP) ---
+        function syncImpostorPanelVisibility() {
+            const panel = document.getElementById('impostor-action-panel');
+            if (!panel) return;
+            const me = currentRoom?.players?.[currentUser?.uid];
+            const shouldShow = Boolean(
+                currentRoom &&
+                currentRoom.status === 'playing' &&
+                me &&
+                me.role === 'impostor' &&
+                isCardRevealed
+            );
+            panel.classList.toggle('hidden', !shouldShow);
+        }
+
         window.flipCard = function() {
-            document.getElementById('card-inner').classList.toggle('rotate-y-180');
+            const cardInner = document.getElementById('card-inner');
+            if (!cardInner) return;
+            isCardRevealed = !cardInner.classList.contains('rotate-y-180');
+            cardInner.classList.toggle('rotate-y-180', isCardRevealed);
+            syncImpostorPanelVisibility();
         }
 
         // --- WSKAZÓWKA DLA INPOSTORA ---
@@ -893,7 +923,6 @@
                     <h2 class="text-4xl font-black text-white mb-6 tracking-wide drop-shadow-[0_0_10px_rgba(220,38,38,0.8)]">INPOSTOR</h2>
                     <p class="text-xs text-red-200/80 font-bold bg-black/40 px-4 py-3 rounded-xl border border-red-500/20 leading-relaxed">Nie znasz hasła. Słuchaj innych i blefuj, aby przetrwać!</p>
                 `;
-                document.getElementById('impostor-action-panel').classList.remove('hidden');
 
                 // Stan przycisku i odkrytej wskazówki dla Inpostora
                 const btnHint = document.getElementById('btn-use-hint');
@@ -921,8 +950,9 @@
                     <h2 class="text-4xl font-black text-white mb-6 uppercase tracking-wider drop-shadow-[0_0_15px_rgba(59,130,246,0.5)]">${currentRoom.word}</h2>
                     <p class="text-xs font-bold text-blue-200 bg-black/40 px-5 py-2.5 rounded-full border border-blue-400/20 shadow-inner">Jesteś obywatelem.</p>
                 `;
-                document.getElementById('impostor-action-panel').classList.add('hidden');
             }
+
+            syncImpostorPanelVisibility();
 
             document.getElementById('starter-name').textContent = currentRoom.players[currentRoom.firstPlayer]?.name || "...";
 
